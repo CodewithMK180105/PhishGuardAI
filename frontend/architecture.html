@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PhishGuard Architecture</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#135bec",
+                        "accent-amber": "#fbbf24",
+                        "accent-cyan": "#22d3ee",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0e17",
+                        "surface-dark": "#161c2d",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
+                    },
+                    borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+                },
+            },
+        }
+    </script>
+<style>
+        .flow-line {
+            background: linear-gradient(to bottom, #fbbf24, #22d3ee);
+            width: 2px;
+        }
+        .terminal-glow {
+            box-shadow: 0 0 15px rgba(19, 91, 236, 0.15);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<script>
+    if (!localStorage.getItem('token')) {
+        window.location.href = 'auth.html';
+    }
+</script>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display selection:bg-primary/30">
+<div class="relative flex h-screen w-full flex-col overflow-hidden max-w-[430px] mx-auto border-x border-slate-800 shadow-2xl">
+<!-- Header -->
+<header class="flex items-center justify-between p-4 bg-surface-dark/80 backdrop-blur-md border-b border-slate-800">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">terminal</span>
+<div>
+<h1 class="text-sm font-bold tracking-tight text-slate-100">SYSTEM ARCHITECTURE</h1>
+<p class="text-[10px] font-mono text-primary uppercase tracking-widest">v2.0.26-ALPHA</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button onclick="logout()" class="flex items-center gap-1 text-slate-500 hover:text-danger transition-colors">
+    <span class="material-symbols-outlined text-xl">logout</span>
+    <span class="text-[10px] font-bold uppercase hidden sm:inline">Logout</span>
+</button>
+<div class="text-right">
+<p class="text-[10px] font-mono text-slate-400">INDIA NEXT 2026</p>
+<p class="text-[10px] font-mono text-accent-amber">HACKATHON_ENTRY</p>
+</div>
+</div>
+</header>
+<!-- Main Content Area: Scrollable -->
+<main class="flex-1 overflow-y-auto p-4 space-y-6 pb-24">
+<div class="flex flex-col items-center">
+<h2 class="text-2xl font-bold text-slate-100 self-start mb-6">PhishGuard Engine Logic</h2>
+<!-- Node 1: Entry -->
+<div class="w-full flex flex-col items-center">
+<div class="w-full bg-surface-dark border border-slate-700 p-3 terminal-glow">
+<div class="flex items-center gap-3 mb-2">
+<span class="material-symbols-outlined text-accent-cyan text-xl">input</span>
+<span class="font-mono text-xs text-accent-cyan">STDN_INPUT</span>
+</div>
+<p class="text-slate-100 font-medium">User Input Layer</p>
+<p class="text-slate-400 text-xs mt-1 font-mono">Capture: EMAIL_BODY | URL_STRING</p>
+</div>
+<div class="h-8 flow-line opacity-50"></div>
+</div>
+<!-- Node 2: Flask -->
+<div class="w-full flex flex-col items-center">
+<div class="w-full bg-surface-dark border border-slate-700 p-3 terminal-glow">
+<div class="flex items-center gap-3 mb-2">
+<span class="material-symbols-outlined text-primary text-xl">api</span>
+<span class="font-mono text-xs text-primary">FLASK_BACKEND</span>
+</div>
+<p class="text-slate-100 font-medium">Request Handling API</p>
+<p class="text-slate-400 text-xs mt-1 font-mono">Process: CORS | AUTH | VALIDATION</p>
+</div>
+<div class="h-8 flow-line opacity-50"></div>
+</div>
+<!-- Node 3: Orchestration -->
+<div class="w-full flex flex-col items-center">
+<div class="w-full bg-surface-dark border border-slate-700 p-3 terminal-glow">
+<div class="flex items-center gap-3 mb-2">
+<span class="material-symbols-outlined text-accent-amber text-xl">account_tree</span>
+<span class="font-mono text-xs text-accent-amber">N8N_WORKFLOW</span>
+</div>
+<p class="text-slate-100 font-medium">Webhook Orchestration</p>
+<p class="text-slate-400 text-xs mt-1 font-mono">Trigger: MULTI_MODAL_ROUTING</p>
+</div>
+<div class="h-8 flow-line opacity-50"></div>
+</div>
+<!-- Node 4: LLM -->
+<div class="w-full flex flex-col items-center">
+<div class="w-full bg-surface-dark border border-slate-700 p-3 terminal-glow">
+<div class="flex items-center gap-3 mb-2">
+<span class="material-symbols-outlined text-slate-100 text-xl">psychology</span>
+<span class="font-mono text-xs text-slate-400">LLM_REASONING</span>
+</div>
+<p class="text-slate-100 font-medium">GPT-4o Neural Analysis</p>
+<p class="text-slate-400 text-xs mt-1 font-mono">Model: GPT-4O-2024-05-13</p>
+</div>
+<div class="h-8 flow-line opacity-50"></div>
+</div>
+<!-- Node 5: Engine -->
+<div class="w-full flex flex-col items-center">
+<div class="w-full bg-primary border border-primary/50 p-3 shadow-[0_0_20px_rgba(19,91,236,0.3)]">
+<div class="flex items-center gap-3 mb-2">
+<span class="material-symbols-outlined text-white text-xl">verified_user</span>
+<span class="font-mono text-xs text-white/80">PHISHGUARD_FINAL</span>
+</div>
+<p class="text-white font-bold">Decision Engine</p>
+<p class="text-white/80 text-xs mt-1 font-mono">Output: RISK_SCORE [0-100]</p>
+</div>
+</div>
+</div>
+<!-- Explainability Section -->
+<div class="mt-8 bg-slate-900/50 rounded-xl p-4 border border-slate-800">
+<div class="flex items-center gap-2 mb-4">
+<span class="material-symbols-outlined text-accent-cyan">insights</span>
+<h3 class="text-sm font-bold text-slate-100 uppercase tracking-widest">Neural Explainability</h3>
+</div>
+<div class="space-y-3 font-mono text-[11px] leading-relaxed">
+<div class="flex gap-3">
+<span class="text-accent-amber">[01]</span>
+<p class="text-slate-300">Semantic Vector Mapping: Analyzes linguistic patterns for urgency and coercion markers.</p>
+</div>
+<div class="flex gap-3">
+<span class="text-accent-amber">[02]</span>
+<p class="text-slate-300">Domain Reputation Cross-Ref: Real-time DNS and WHOIS verification via automated n8n nodes.</p>
+</div>
+<div class="flex gap-3">
+<span class="text-accent-amber">[03]</span>
+<p class="text-slate-300">Confidence Scoring: Weights LLM reasoning against historical blacklists.</p>
+</div>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation -->
+<nav class="absolute bottom-0 left-0 right-0 bg-surface-dark border-t border-slate-800 px-4 pb-6 pt-2">
+<div class="flex items-center justify-around">
+<a class="flex flex-col items-center gap-1 group" href="index.html">
+<span class="material-symbols-outlined text-slate-500 group-hover:text-primary transition-colors">shield</span>
+<span class="text-[10px] font-medium text-slate-500 group-hover:text-primary">Scan</span>
+</a>
+<a class="flex flex-col items-center gap-1 group" href="dashboard.html">
+<span class="material-symbols-outlined text-slate-500 group-hover:text-primary transition-colors">bar_chart</span>
+<span class="text-[10px] font-medium text-slate-500 group-hover:text-primary">Analysis</span>
+</a>
+<a class="flex flex-col items-center gap-1 group" href="architecture.html">
+<span class="material-symbols-outlined text-primary">account_tree</span>
+<span class="text-[10px] font-medium text-primary">Architecture</span>
+</a>
+<a class="flex flex-col items-center gap-1 group" href="#">
+<span class="material-symbols-outlined text-slate-500 group-hover:text-primary transition-colors">settings</span>
+<span class="text-[10px] font-medium text-slate-500 group-hover:text-primary">Settings</span>
+</a>
+</div>
+</nav>
+<!-- Aesthetic HUD Elements -->
+<div class="absolute top-20 right-4 pointer-events-none opacity-20">
+<div class="w-16 h-16 border border-slate-700 rounded-full flex items-center justify-center">
+<div class="w-12 h-12 border border-slate-600 rounded-full border-dashed animate-spin" style="animation-duration: 10s;"></div>
+</div>
+</div>
+</div>
+</body></html>

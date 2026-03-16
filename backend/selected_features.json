@@ -1,0 +1,20 @@
+{
+    "selected_features": [
+        "qty_equal_url",
+        "length_url",
+        "qty_underline_domain",
+        "qty_equal_domain",
+        "qty_dollar_domain",
+        "qty_hyphen_directory",
+        "qty_slash_directory",
+        "qty_at_directory",
+        "qty_percent_directory",
+        "file_length",
+        "num_subdomains",
+        "num_dots",
+        "url_length",
+        "has_ip_address",
+        "tld_risk_score",
+        "brand_in_subdomain"
+    ]
+}
