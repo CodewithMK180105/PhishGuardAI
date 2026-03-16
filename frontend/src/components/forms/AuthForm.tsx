@@ -32,10 +32,7 @@ export function AuthForm() {
       
       if (mode === "login") {
         const data = await AuthService.login(payload);
-        if (data.captcha_required) {
-          setCaptchaRequired(true);
-          setStatus({ type: "warning", message: "Bot verification required" });
-        } else if (data.token) {
+        if (data.token) {
           login(data.token, data.email);
           setStatus({ type: "success", message: "Neural Access Granted. Redirecting..." });
         }
@@ -45,7 +42,10 @@ export function AuthForm() {
         setMode("login");
       }
     } catch (err: any) {
-      if (err.message === "ip_throttled") {
+      if (err.message === "captcha_required") {
+        setCaptchaRequired(true);
+        setStatus({ type: "warning", message: "Neural Verification Required: Please complete the CAPTCHA." });
+      } else if (err.message === "ip_throttled") {
         setStatus({ type: "error", message: "IP Blocked: Too many failed attempts. Try again in 1 hour." });
       } else {
         setStatus({ type: "error", message: err.message || "Authentication failed" });

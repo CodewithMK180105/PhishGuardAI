@@ -2,9 +2,11 @@ venv/
 __pycache__/
 *.csv
 .env
+.env.local
+*.env
 .DS_Store
-*.mp4
 *.mp4
 *.jpeg
 *.jpg
-*.jpeg
+node_modules
+.next

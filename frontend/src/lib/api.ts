@@ -23,6 +23,14 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user_email");
+      // Use window.location as a last resort if state-based redirect fails
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/signup") {
+        window.location.href = "/login";
+      }
+    }
     const error = await response.json().catch(() => ({ error: "Network error" }));
     throw new Error(error.error || error.message || "Something went wrong");
   }

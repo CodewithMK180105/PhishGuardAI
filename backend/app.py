@@ -42,8 +42,11 @@ MODEL_PATH = os.environ.get('MODEL_PATH', './prediction_agent.pth')
 SCALER_PATH = os.environ.get('SCALER_PATH', './scaler.pkl')
 FEATURES_PATH = os.environ.get('FEATURES_PATH', './selected_features.json')
 MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/phishguard')
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', '')
-RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY', '')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY')
+
+if not JWT_SECRET_KEY:
+    raise RuntimeError("JWT_SECRET_KEY environment variable is required")
 
 # IP Throttling config
 IP_ATTEMPT_LIMIT = 15       # Max attempts per IP in the time window
