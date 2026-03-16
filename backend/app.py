@@ -33,14 +33,23 @@ SCALER_PATH = os.environ.get('SCALER_PATH', './scaler.pkl')
 FEATURES_PATH = os.environ.get('FEATURES_PATH', './selected_features.json')
 MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/phishguard')
 JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'y0ur_super_secret_jwt_key_here')
+RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY', '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe')  # Google test key
+
+# IP Throttling config
+IP_ATTEMPT_LIMIT = 15       # Max attempts per IP in the time window
+IP_WINDOW_MINUTES = 15      # Time window for counting attempts
+IP_BLOCK_MINUTES = 30       # How long to block an IP after exceeding the limit
+CAPTCHA_THRESHOLD = 5       # Show CAPTCHA after this many failed attempts from an IP
 
 # MongoDB state
 mongo_client = None
 db = None
 users_collection = None
+ip_attempts_collection = None
+history_collection = None
 
 def init_mongodb():
-    global mongo_client, db, users_collection
+    global mongo_client, db, users_collection, ip_attempts_collection, history_collection
     try:
         if not MONGO_URI:
             print("Error: MONGO_URI not found in environment.")
@@ -54,6 +63,11 @@ def init_mongodb():
         # but specifying "PhishGuard" ensures we are in the right place.
         db = mongo_client.get_database("PhishGuard")
         users_collection = db.users
+        ip_attempts_collection = db.ip_attempts
+        history_collection = db.history
+        
+        # Create TTL index to auto-expire old IP attempt records after 1 hour
+        ip_attempts_collection.create_index('first_attempt', expireAfterSeconds=3600)
         
         # Ensure collection exists/is accessible
         users_collection.count_documents({})
@@ -136,6 +150,126 @@ init_mongodb()
 load_artifacts()
 
 
+# ============================================================
+#  Bot Detection & Suspicious IP Throttling helpers
+# ============================================================
+
+def get_client_ip():
+    """Get the real client IP, respecting X-Forwarded-For behind proxies."""
+    forwarded = request.headers.get('X-Forwarded-For')
+    if forwarded:
+        return forwarded.split(',')[0].strip()
+    return request.remote_addr or '0.0.0.0'
+
+
+def check_ip_throttle(ip):
+    """
+    Check if an IP is blocked due to too many auth attempts.
+    Returns (is_blocked: bool, attempts: int, record: dict|None)
+    """
+    if ip_attempts_collection is None:
+        return False, 0, None
+    
+    now = datetime.now(timezone.utc)
+    record = ip_attempts_collection.find_one({'ip': ip})
+    
+    if not record:
+        return False, 0, None
+    
+    # Check if currently blocked
+    blocked_until = record.get('blocked_until')
+    if blocked_until:
+        if isinstance(blocked_until, str):
+            blocked_until = datetime.fromisoformat(blocked_until)
+        if blocked_until.tzinfo is None:
+            blocked_until = blocked_until.replace(tzinfo=timezone.utc)
+        if now < blocked_until:
+            return True, record.get('attempts', 0), record
+        else:
+            # Block expired — reset
+            ip_attempts_collection.update_one(
+                {'ip': ip},
+                {'$set': {'attempts': 0, 'blocked_until': None, 'first_attempt': now}}
+            )
+            return False, 0, record
+    
+    # Check if the time window has expired — reset if so
+    first_attempt = record.get('first_attempt')
+    if first_attempt:
+        if isinstance(first_attempt, str):
+            first_attempt = datetime.fromisoformat(first_attempt)
+        if first_attempt.tzinfo is None:
+            first_attempt = first_attempt.replace(tzinfo=timezone.utc)
+        if (now - first_attempt).total_seconds() > IP_WINDOW_MINUTES * 60:
+            ip_attempts_collection.update_one(
+                {'ip': ip},
+                {'$set': {'attempts': 0, 'first_attempt': now, 'blocked_until': None}}
+            )
+            return False, 0, record
+    
+    return False, record.get('attempts', 0), record
+
+
+def record_ip_attempt(ip):
+    """
+    Increment the attempt counter for an IP. Blocks IP if threshold exceeded.
+    Returns the new attempt count.
+    """
+    if ip_attempts_collection is None:
+        return 0
+    
+    now = datetime.now(timezone.utc)
+    record = ip_attempts_collection.find_one({'ip': ip})
+    
+    if not record:
+        ip_attempts_collection.insert_one({
+            'ip': ip,
+            'attempts': 1,
+            'first_attempt': now,
+            'blocked_until': None
+        })
+        return 1
+    
+    new_attempts = record.get('attempts', 0) + 1
+    update_fields = {'attempts': new_attempts}
+    
+    if new_attempts >= IP_ATTEMPT_LIMIT:
+        update_fields['blocked_until'] = now + timedelta(minutes=IP_BLOCK_MINUTES)
+        print(f"IP THROTTLED: {ip} blocked for {IP_BLOCK_MINUTES} min after {new_attempts} attempts")
+    
+    ip_attempts_collection.update_one({'ip': ip}, {'$set': update_fields})
+    return new_attempts
+
+
+def reset_ip_attempts(ip):
+    """Reset IP attempt counter on successful auth."""
+    if ip_attempts_collection is None:
+        return
+    ip_attempts_collection.update_one(
+        {'ip': ip},
+        {'$set': {'attempts': 0, 'blocked_until': None}}
+    )
+
+
+def verify_captcha(token):
+    """
+    Verify Google reCAPTCHA v2 token server-side.
+    Returns True if valid, False otherwise.
+    """
+    if not token:
+        return False
+    try:
+        resp = req.post('https://www.google.com/recaptcha/api/siteverify', data={
+            'secret': RECAPTCHA_SECRET_KEY,
+            'response': token
+        }, timeout=5)
+        result = resp.json()
+        return result.get('success', False)
+    except Exception as e:
+        print(f"CAPTCHA verification error: {e}")
+        return False
+
+
 def get_explanation(url, is_phishing, confidence, features):
     try:
         # payload = {'url': url, 'is_phishing': is_phishing, 'confidence': confidence, 'features': features}
@@ -190,6 +324,25 @@ def signup():
     if users_collection is None:
         return jsonify({"message": "Database connection error"}), 503
     
+    # --- IP Throttling Check ---
+    client_ip = get_client_ip()
+    is_ip_blocked, ip_attempts, _ = check_ip_throttle(client_ip)
+    if is_ip_blocked:
+        return jsonify({
+            "message": "Too many attempts from this network. Please try again later.",
+            "error": "ip_throttled"
+        }), 429
+    
+    # --- Bot Detection: CAPTCHA required after threshold ---
+    if ip_attempts >= CAPTCHA_THRESHOLD:
+        captcha_token = data.get('captcha_token')
+        if not captcha_token or not verify_captcha(captcha_token):
+            return jsonify({
+                "message": "CAPTCHA verification required.",
+                "captcha_required": True,
+                "error": "captcha_required"
+            }), 403
+    
     # Check for existing block on the email before trying to signup
     user = users_collection.find_one({'email': data['email']})
     now = datetime.now(timezone.utc)
@@ -209,11 +362,13 @@ def signup():
                 is_blocked = True
         
         if is_blocked:
+            record_ip_attempt(client_ip)
             return jsonify({
                 "message": "You are Blocked right now!",
                 "error": "too_many_attempts"
             }), 429
         
+        record_ip_attempt(client_ip)
         return jsonify({"message": "User already exists"}), 409
     
     hashed_password = bcrypt.hashpw(data['password'].encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
@@ -224,6 +379,7 @@ def signup():
         'attempts': 0
     }
     users_collection.insert_one(user_data)
+    reset_ip_attempts(client_ip)
     return jsonify({"message": "User created successfully"}), 201
 
 
@@ -236,10 +392,29 @@ def login():
     if users_collection is None:
         return jsonify({"message": "Database connection error"}), 503
 
+    # --- IP Throttling Check ---
+    client_ip = get_client_ip()
+    is_ip_blocked, ip_attempts, _ = check_ip_throttle(client_ip)
+    if is_ip_blocked:
+        return jsonify({
+            "message": "Too many attempts from this network. Please try again later.",
+            "error": "ip_throttled"
+        }), 429
+    
+    # --- Bot Detection: CAPTCHA required after threshold ---
+    if ip_attempts >= CAPTCHA_THRESHOLD:
+        captcha_token = data.get('captcha_token')
+        if not captcha_token or not verify_captcha(captcha_token):
+            return jsonify({
+                "message": "CAPTCHA verification required.",
+                "captcha_required": True,
+                "error": "captcha_required"
+            }), 403
+
     # 1. Verify user exists locally
     user = users_collection.find_one({'email': data['email']})
     
-    # 1. Check blocked status first but keep the result to use after cred check
+    # Check blocked status first but keep the result to use after cred check
     now = datetime.now(timezone.utc)
     is_blocked = False
     if user:
@@ -262,12 +437,15 @@ def login():
     credentials_valid = user and bcrypt.checkpw(data['password'].encode('utf-8'), user['password'].encode('utf-8'))
 
     if is_blocked:
+        record_ip_attempt(client_ip)
         return jsonify({
             "message": "You are Blocked right now!",
             "error": "too_many_attempts"
         }), 429
 
     if not credentials_valid:
+        # Record failed attempt for both per-user and per-IP tracking
+        record_ip_attempt(client_ip)
         if user:
             new_attempts = user.get('attempts', 0) + 1
             update_fields = {
@@ -277,8 +455,7 @@ def login():
             users_collection.update_one({'email': data['email']}, {'$set': update_fields})
         return jsonify({"message": "Invalid credentials"}), 401
 
-    # 2. Auth0 Integration (as requested)
-    # We attempt to hit Auth0's token endpoint to detect anomalous behavior
+    # 3. Auth0 Integration (anomaly detection)
     try:
         auth0_payload = {
             "grant_type": "password",
@@ -296,6 +473,7 @@ def login():
         if auth0_resp.status_code == 403 and auth0_data.get('error') == 'too_many_attempts':
             # Lock locally as well
             users_collection.update_one({'email': data['email']}, {'$set': {'attempts': 10}})
+            record_ip_attempt(client_ip)
             print(f"ANOMALY DETECTED: Too many failed attempts for {data['email']}")
             return jsonify({
                 "message": "You are Blocked right now!",
@@ -305,8 +483,9 @@ def login():
     except Exception as e:
         print(f"Auth0 Integration Warning: {e}")
 
-    # 3. Success: Reset attempts and issue JWT
+    # 4. Success: Reset both per-user and per-IP attempt counters, issue JWT
     users_collection.update_one({'email': data['email']}, {'$set': {'attempts': 0}})
+    reset_ip_attempts(client_ip)
     
     token = jwt.encode({
         'email': user['email'],
@@ -339,6 +518,10 @@ def predict(current_user):
     # Check if model is loaded before proceeding
     if local_model is None or local_scaler is None:
         return jsonify({"error": "Model or scaler artifacts not loaded properly"}), 500
+
+    # Explicit assertions for static analysis (Pyright/Pylance)
+    assert local_scaler is not None
+    assert local_model is not None
 
     try:
         # Preprocessing using the exact ordered features list if available
@@ -416,6 +599,11 @@ def predict(current_user):
             },
             "detection_time": datetime.now(timezone.utc).isoformat()
         }
+        
+        if history_collection is not None:
+            history_doc = response.copy()
+            history_doc['user_email'] = current_user['email']
+            history_collection.insert_one(history_doc)
         
         return jsonify(response), 200
 
