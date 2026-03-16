@@ -648,6 +648,200 @@ def batch_predict(current_user):
     return jsonify({"error": "Batch predict not fully implemented for this demo"}), 501
 
 
+# ============================================================
+#  Deepfake / AI-Generated Media Detector
+# ============================================================
+
+SIGHTENGINE_USER   = os.environ.get('SIGHTENGINE_USER',   "644027550")
+SIGHTENGINE_SECRET = os.environ.get('SIGHTENGINE_SECRET', "sbnsEFF6HewSAChmHZjQBz4HznfithA3")
+RESEMBLE_API_KEY   = os.environ.get('RESEMBLE_API_KEY',   "RZ6vgtEZxIvBCnM72lABFwtt")
+RESEMBLE_BASE      = "https://app.resemble.ai/api/v2"
+
+DEEPFAKE_SUPPORTED = {
+    "image": [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"],
+    "video": [".mp4", ".mov", ".avi", ".mkv", ".webm"],
+    "audio": [".mp3", ".wav", ".flac", ".m4a", ".ogg"],
+}
+
+def _get_media_type(filename):
+    ext = os.path.splitext(filename)[1].lower()
+    for media_type, exts in DEEPFAKE_SUPPORTED.items():
+        if ext in exts:
+            return media_type
+    return None
+
+def _sightengine_verdict(score):
+    if not isinstance(score, (int, float)):
+        return "UNCERTAIN", 50.0
+    pct = score * 100 if score <= 1 else score
+    if pct >= 70:
+        return "LIKELY FAKE", pct
+    elif pct >= 40:
+        return "UNCERTAIN", pct
+    else:
+        return "LIKELY AUTHENTIC", pct
+
+def _check_image_sightengine(file_bytes, filename):
+    resp = req.post(
+        "https://api.sightengine.com/1.0/check.json",
+        files={"media": (filename, file_bytes)},
+        data={
+            "models": "deepfake,genai",
+            "api_user": SIGHTENGINE_USER,
+            "api_secret": SIGHTENGINE_SECRET,
+        }
+    )
+    data = resp.json()
+    if data.get("status") != "success":
+        err = data.get("error", {})
+        if isinstance(err, dict) and err.get("code") == 32:
+            raise ValueError(
+                "Sightengine daily limit reached. Free plans reset at midnight UTC. "
+                "Upgrade at sightengine.com/pricing to continue."
+            )
+        raise ValueError(f"Sightengine error: {data}")
+    deepfake_score = data.get("type", {}).get("deepfake", 0)
+    genai_score    = data.get("type", {}).get("ai_generated", 0)
+    deepfake_pct   = deepfake_score * 100 if isinstance(deepfake_score, (int, float)) else 0
+    genai_pct      = genai_score * 100    if isinstance(genai_score,    (int, float)) else 0
+    combined = max(deepfake_pct, genai_pct)
+    verdict, _ = _sightengine_verdict(combined / 100)
+    return {
+        "media_type": "image",
+        "deepfake_score": int(deepfake_pct * 10) / 10.0,
+        "genai_score": int(genai_pct * 10) / 10.0,
+        "verdict": verdict,
+    }
+
+def _check_video_sightengine(file_bytes, filename):
+    resp = req.post(
+        "https://api.sightengine.com/1.0/video/check-sync.json",
+        files={"media": (filename, file_bytes)},
+        data={
+            "models": "deepfake,genai",
+            "api_user": SIGHTENGINE_USER,
+            "api_secret": SIGHTENGINE_SECRET,
+        }
+    )
+    data = resp.json()
+    if data.get("status") != "success":
+        err = data.get("error", {})
+        code = err.get("code") if isinstance(err, dict) else None
+        if code == 32:
+            raise ValueError(
+                "Sightengine daily limit reached. Free plans reset at midnight UTC. "
+                "Upgrade at sightengine.com/pricing to continue."
+            )
+        if code == 37:
+            raise ValueError(
+                "Sightengine free plan only allows 1 video stream at a time. "
+                "Wait a moment and retry, or upgrade at sightengine.com/pricing."
+            )
+        raise ValueError(f"Sightengine error: {data}")
+    frames = data.get("data", {}).get("frames", [])
+    if not frames:
+        return {"media_type": "video", "deepfake_score": 0, "genai_score": 0,
+                "frame_count": 0, "verdict": "UNCERTAIN"}
+    avg_deepfake = sum(f.get("type", {}).get("deepfake", 0) for f in frames) / len(frames)
+    avg_genai    = sum(f.get("type", {}).get("ai_generated", 0) for f in frames) / len(frames)
+    deepfake_pct = avg_deepfake * 100
+    genai_pct    = avg_genai    * 100
+    combined = max(deepfake_pct, genai_pct)
+    verdict, _ = _sightengine_verdict(combined / 100)
+    return {
+        "media_type": "video",
+        "deepfake_score": int(deepfake_pct * 10) / 10.0,
+        "genai_score": int(genai_pct * 10) / 10.0,
+        "frame_count": len(frames),
+        "verdict": verdict,
+    }
+
+def _check_audio_resemble(file_bytes, filename):
+    import time as _time
+    headers = {"Authorization": f"Bearer {RESEMBLE_API_KEY}"}
+    resp = req.post(
+        f"{RESEMBLE_BASE}/detect",
+        headers=headers,
+        files={"file": (filename, file_bytes)},
+    )
+    if resp.status_code not in (200, 201):
+        try:
+            err_body = resp.json()
+        except Exception:
+            err_body = {}
+        msg = err_body.get("message", "")
+        if resp.status_code == 400 and "not available for your account" in msg:
+            raise ValueError(
+                "Resemble AI deepfake detection is not enabled on this account. "
+                "This feature requires a paid plan or explicit approval from Resemble. "
+                "Contact support@resemble.ai to request access, or upgrade at resemble.ai/pricing."
+            )
+        raise ValueError(f"Resemble submit error {resp.status_code}: {resp.text}")
+    uuid = resp.json().get("item", {}).get("uuid")
+    if not uuid:
+        raise ValueError(f"No UUID from Resemble: {resp.json()}")
+
+    for _ in range(30):
+        _time.sleep(5)
+        poll = req.get(f"{RESEMBLE_BASE}/detect/{uuid}", headers=headers)
+        if poll.status_code != 200:
+            continue
+        result = poll.json().get("item", {})
+        status = result.get("status")
+        if status == "completed":
+            metrics     = result.get("metrics", {})
+            label       = str(metrics.get("label", "UNCERTAIN")).upper()
+            agg         = metrics.get("aggregated_score", 0)
+            consistency = metrics.get("consistency", "N/A")
+            _raw = ((agg + 1) / 2 * 100) if isinstance(agg, (int, float)) else 50.0
+            fake_pct = int(_raw * 10) / 10.0
+            if label == "REAL":
+                verdict = "LIKELY AUTHENTIC"
+            elif label == "SPOOF":
+                verdict = "LIKELY FAKE"
+            else:
+                verdict = "UNCERTAIN"
+            return {
+                "media_type": "audio",
+                "audio_label": label,
+                "audio_fake_pct": fake_pct,
+                "consistency": str(consistency),
+                "verdict": verdict,
+            }
+        elif status == "failed":
+            raise ValueError(f"Resemble job failed: {result.get('error_message')}")
+    raise ValueError("Resemble AI timed out after 30 polling attempts.")
+
+
+@app.route('/deepfake-analyze', methods=['POST'])
+@token_required
+def deepfake_analyze(current_user):
+    if 'file' not in request.files:
+        return jsonify({"error": "No file uploaded. Include a 'file' field in multipart form."}), 400
+
+    f = request.files['file']
+    filename = f.filename or "upload"
+    media_type = _get_media_type(filename)
+    if not media_type:
+        return jsonify({"error": f"Unsupported file type: {os.path.splitext(filename)[1]}"}), 415
+
+    file_bytes = f.read()
+
+    try:
+        if media_type == "image":
+            raw = _check_image_sightengine(file_bytes, filename)
+        elif media_type == "video":
+            raw = _check_video_sightengine(file_bytes, filename)
+        else:
+            raw = _check_audio_resemble(file_bytes, filename)
+
+        result = dict(raw)
+        result["filename"] = filename
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 if __name__ == '__main__':
     port = int(os.environ.get('FLASK_PORT', 5000))
     app.run(host='0.0.0.0', port=port, debug=True)

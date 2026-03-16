@@ -221,16 +221,21 @@
 <!-- Bottom Nav -->
 <div class="fixed bottom-0 left-0 right-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-background-dark/95 backdrop-blur-lg px-4 pb-6 pt-2 z-40">
     <div class="flex justify-around items-center max-w-md mx-auto">
+        <a class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors" href="index.html">
+            <span class="material-symbols-outlined">target</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Scanner</span>
+        </a>
         <a class="flex flex-col items-center gap-1 text-primary" href="dashboard.html">
             <span class="material-symbols-outlined">dashboard</span>
             <span class="text-[10px] font-bold uppercase tracking-widest">Dashboard</span>
         </a>
-        <a class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors" href="index.html">
-            <span class="material-symbols-outlined">radar</span>
-            <span class="text-[10px] font-bold uppercase tracking-widest">Scanner</span>
+        <a class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors" href="deepfake.html">
+            <span class="material-symbols-outlined">face_retouching_off</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Deepfake</span>
         </a>
     </div>
 </div>
+
 <script>
     async function initDashboard() {
         try {

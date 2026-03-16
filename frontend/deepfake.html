@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>PhishGuard AI — Deepfake Detector</title>
+    <meta name="description" content="PhishGuard AI: Detect deepfake and AI-generated images, videos, and audio using Sightengine and Resemble AI."/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary":           "#135bec",
+                        "background-light":  "#f8fafc",
+                        "background-dark":   "#0a0a0f",
+                        "surface-light":     "#ffffff",
+                        "surface-dark":      "#161c2d",
+                        "danger":            "#ef4444",
+                        "success":           "#22c55e",
+                        "warning":           "#f59e0b",
+                        "accent-cyan":       "#22d3ee",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"],
+                        "mono":    ["IBM Plex Mono", "monospace"]
+                    },
+                    borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+                },
+            },
+        }
+    </script>
+    <style>
+        body { font-family: 'Space Grotesk', sans-serif; -webkit-font-smoothing: antialiased; }
+        .mono-accent { font-family: 'IBM Plex Mono', monospace; }
+        .scan-pulse { animation: scanPulse 2s ease-in-out infinite; }
+        @keyframes scanPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-up { animation: slideUp 0.4s ease-out forwards; }
+        .scanning-bar {
+            background: linear-gradient(90deg, transparent, #135bec, transparent);
+            animation: scanning 1.5s ease-in-out infinite;
+        }
+        @keyframes scanning { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+        /* Drag-and-drop highlight */
+        #drop-zone.dragging {
+            border-color: #135bec;
+            background-color: rgba(19, 91, 236, 0.06);
+        }
+
+        /* Gauge ring */
+        .gauge-ring {
+            stroke-dasharray: 251.2; /* 2π×40 */
+            stroke-dashoffset: 251.2;
+            transition: stroke-dashoffset 1.2s ease-out;
+            transform-origin: center;
+            transform: rotate(-90deg);
+        }
+
+        /* Score bar */
+        .score-bar-fill { transition: width 1s ease-out; }
+
+        /* Verdict glow */
+        .glow-green { box-shadow: 0 0 20px rgba(34,197,94,0.25); }
+        .glow-red   { box-shadow: 0 0 20px rgba(239,68,68,0.25); }
+        .glow-amber { box-shadow: 0 0 20px rgba(245,158,11,0.25); }
+    </style>
+    <script>
+        // Apply theme before render (no flash)
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+        // Auth guard
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'auth.html';
+        }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-800 dark:text-slate-100 min-h-screen flex flex-col overflow-x-hidden transition-colors duration-300">
+
+<!-- ============================================ -->
+<!-- TOP NAV -->
+<!-- ============================================ -->
+<nav class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-background-dark/80 backdrop-blur-md sticky top-0 z-50">
+    <div class="flex items-center justify-between px-4 py-3">
+        <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-2xl">shield_person</span>
+            <h1 class="text-lg font-bold tracking-tighter uppercase text-slate-900 dark:text-slate-100">PhishGuard<span class="text-primary ml-1 text-xs font-mono">AI</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div id="api-status" class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800/50 px-2 py-1 rounded border border-slate-200 dark:border-slate-700">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-500 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-slate-500"></span>
+                </span>
+                <span class="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">CHECKING...</span>
+            </div>
+            <button onclick="logout()" class="flex items-center gap-1 text-slate-500 hover:text-danger transition-colors">
+                <span class="material-symbols-outlined text-xl">logout</span>
+                <span class="text-[10px] font-bold uppercase hidden sm:inline">Logout</span>
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- ============================================ -->
+<!-- MAIN CONTENT -->
+<!-- ============================================ -->
+<main class="flex-1 flex flex-col p-4 gap-6 pb-28">
+
+    <!-- Page Header -->
+    <section class="space-y-1">
+        <h2 class="text-xs font-mono text-primary uppercase tracking-[0.2em]">AI Forensics Engine v1.0</h2>
+        <h3 class="text-2xl font-bold leading-tight text-slate-900 dark:text-slate-100">DEEPFAKE DETECTOR</h3>
+        <p class="text-xs font-mono text-slate-500 dark:text-slate-400">Upload an image or video — our AI will determine if it's real or synthetic.</p>
+    </section>
+
+    <!-- Upload Zone -->
+    <section>
+        <div id="drop-zone"
+             class="relative border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-8 text-center cursor-pointer transition-all duration-200 hover:border-primary hover:bg-primary/5 dark:hover:bg-primary/10 group"
+             onclick="document.getElementById('file-input').click()"
+             ondragover="handleDragOver(event)"
+             ondragleave="handleDragLeave(event)"
+             ondrop="handleDrop(event)">
+            <input type="file" id="file-input" class="hidden"
+                   accept=".jpg,.jpeg,.png,.webp,.bmp,.gif,.mp4,.mov,.avi,.mkv,.webm"
+                   onchange="handleFileSelect(event)"/>
+            <div id="drop-idle" class="space-y-3">
+                <div class="flex justify-center">
+                    <div class="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <span class="material-symbols-outlined text-primary text-3xl">cloud_upload</span>
+                    </div>
+                </div>
+                <div>
+                    <p class="font-semibold text-slate-700 dark:text-slate-300">Drop file here or <span class="text-primary underline">browse</span></p>
+                    <p class="text-xs font-mono text-slate-400 dark:text-slate-500 mt-1">Images · Videos</p>
+                    <p class="text-[10px] font-mono text-slate-400 dark:text-slate-600 mt-1">JPG PNG WEBP GIF &nbsp;·&nbsp; MP4 MOV AVI MKV WEBM</p>
+                </div>
+            </div>
+            <div id="drop-selected" class="hidden space-y-2">
+                <div class="flex justify-center">
+                    <span id="file-type-icon" class="material-symbols-outlined text-primary text-4xl">description</span>
+                </div>
+                <p id="selected-filename" class="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-xs mx-auto"></p>
+                <p id="selected-filesize" class="text-xs font-mono text-slate-500"></p>
+                <button id="analyze-btn" onclick="event.stopPropagation(); startAnalysis();"
+                        class="mt-2 inline-flex items-center gap-2 bg-primary text-white font-bold text-sm px-6 py-2.5 rounded hover:bg-primary/80 transition-colors">
+                    <span class="material-symbols-outlined text-base">biotech</span> Analyze Now
+                </button>
+                <button onclick="event.stopPropagation(); resetPage();" class="ml-3 text-xs font-mono text-slate-400 hover:text-danger underline">Clear</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Scanning Animation -->
+    <div id="scanning-indicator" class="hidden">
+        <div class="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-6 rounded-lg text-center space-y-4 shadow-sm">
+            <div class="flex justify-center">
+                <span class="material-symbols-outlined text-primary text-4xl scan-pulse">radar</span>
+            </div>
+            <p class="text-sm font-mono text-primary">RUNNING AI FORENSICS ANALYSIS...</p>
+            <div class="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden">
+                <div class="h-full scanning-bar w-1/3"></div>
+            </div>
+            <p id="scan-status-text" class="text-[10px] font-mono text-slate-500 dark:text-slate-400">Uploading file to detection API...</p>
+        </div>
+    </div>
+
+    <!-- Result Card -->
+    <div id="results-container" class="hidden space-y-4 slide-up">
+
+        <!-- Verdict Banner -->
+        <div id="verdict-banner" class="p-4 rounded-lg border flex items-center gap-4">
+            <div id="verdict-icon-wrap" class="w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0">
+                <span id="verdict-icon" class="text-3xl">🟢</span>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h4 id="verdict-text" class="text-xl font-bold leading-none"></h4>
+                    <span id="media-type-badge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded border font-bold"></span>
+                </div>
+                <p id="verdict-filename" class="text-xs font-mono text-slate-500 mt-1 truncate max-w-xs"></p>
+            </div>
+        </div>
+
+        <!-- Scores — Image / Video -->
+        <div id="scores-image-video" class="hidden bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="bg-slate-50 dark:bg-slate-800/50 px-4 py-2 border-b border-slate-200 dark:border-slate-700">
+                <span class="text-[10px] font-mono text-slate-600 dark:text-slate-300 font-bold uppercase tracking-widest">Forensic Scores</span>
+            </div>
+            <div class="p-4 space-y-4">
+                <!-- Deepfake Score -->
+                <div>
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <p class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">Deepfake / Face-Swap</p>
+                            <p class="text-[10px] font-mono text-slate-400">Sightengine deepfake model</p>
+                        </div>
+                        <span id="deepfake-pct" class="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">—</span>
+                    </div>
+                    <div class="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                        <div id="deepfake-bar" class="h-full score-bar-fill rounded-full" style="width:0%"></div>
+                    </div>
+                    <p id="deepfake-verdict" class="text-[10px] font-mono mt-1"></p>
+                </div>
+                <!-- GenAI Score -->
+                <div>
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <p class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">AI-Generated Content</p>
+                            <p class="text-[10px] font-mono text-slate-400">Sightengine genai model</p>
+                        </div>
+                        <span id="genai-pct" class="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">—</span>
+                    </div>
+                    <div class="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                        <div id="genai-bar" class="h-full score-bar-fill rounded-full" style="width:0%"></div>
+                    </div>
+                    <p id="genai-verdict" class="text-[10px] font-mono mt-1"></p>
+                </div>
+                <!-- Frame count (video only) -->
+                <div id="frame-count-row" class="hidden border-t border-slate-100 dark:border-slate-800 pt-3">
+                    <p class="text-xs font-mono text-slate-500 dark:text-slate-400">
+                        📊 Analyzed <span id="frame-count" class="font-bold text-slate-700 dark:text-slate-300">0</span> video frames
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scores — Audio -->
+        <div id="scores-audio" class="hidden bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="bg-slate-50 dark:bg-slate-800/50 px-4 py-2 border-b border-slate-200 dark:border-slate-700">
+                <span class="text-[10px] font-mono text-slate-600 dark:text-slate-300 font-bold uppercase tracking-widest">Audio Forensics (Resemble AI)</span>
+            </div>
+            <div class="p-4 space-y-4">
+                <!-- Fake Probability -->
+                <div>
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <p class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">Fake Probability</p>
+                            <p class="text-[10px] font-mono text-slate-400">Aggregated Resemble score (0%=real, 100%=fake)</p>
+                        </div>
+                        <span id="audio-fake-pct" class="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">—</span>
+                    </div>
+                    <div class="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                        <div id="audio-bar" class="h-full score-bar-fill rounded-full" style="width:0%"></div>
+                    </div>
+                </div>
+                <!-- Label + Consistency -->
+                <div class="flex gap-4 border-t border-slate-100 dark:border-slate-800 pt-3">
+                    <div class="flex-1">
+                        <p class="text-[10px] font-mono uppercase text-slate-400 mb-1">Resemble Label</p>
+                        <span id="audio-label-badge" class="text-xs font-bold font-mono uppercase px-2 py-1 rounded border"></span>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-[10px] font-mono uppercase text-slate-400 mb-1">Consistency</p>
+                        <p id="audio-consistency" class="text-xs font-mono text-slate-700 dark:text-slate-300 font-medium">—</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scan Another button -->
+        <button onclick="resetPage()" class="w-full border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-primary hover:text-primary py-3 rounded text-sm font-bold transition-colors flex items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-base">refresh</span> Scan Another File
+        </button>
+    </div>
+
+    <!-- Error Container -->
+    <div id="error-container" class="hidden">
+        <div class="bg-danger/10 border border-danger/30 p-4 rounded-lg">
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-danger text-2xl">error</span>
+                <div>
+                    <h4 class="text-danger font-bold text-sm">Analysis Error</h4>
+                    <p id="error-message" class="text-danger/80 text-xs font-mono mt-1"></p>
+                </div>
+            </div>
+            <button onclick="resetPage()" class="mt-3 text-xs font-mono text-slate-500 hover:text-danger underline">Try Again</button>
+        </div>
+    </div>
+
+    <!-- Welcome / Empty State -->
+    <div id="welcome-state" class="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-3">
+        <div class="w-20 h-20 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center">
+            <span class="material-symbols-outlined text-primary text-3xl">face_retouching_off</span>
+        </div>
+        <h4 class="text-slate-700 dark:text-slate-300 font-bold text-lg">AI Media Forensics</h4>
+        <p class="text-slate-500 dark:text-slate-400 text-sm font-mono max-w-xs">Upload any image or video to detect deepfakes, face-swaps, and AI-generated synthetic media.</p>
+        <div class="flex gap-3 flex-wrap justify-center mt-2">
+            <span class="flex items-center gap-1 text-[10px] font-mono border border-slate-200 dark:border-slate-700 px-2 py-1 rounded text-slate-500">
+                <span class="material-symbols-outlined text-xs">image</span> Sightengine
+            </span>
+            <span class="flex items-center gap-1 text-[10px] font-mono border border-slate-200 dark:border-slate-700 px-2 py-1 rounded text-slate-500">
+                <span class="material-symbols-outlined text-xs">videocam</span> Sightengine
+            </span>
+
+        </div>
+    </div>
+
+</main>
+
+<!-- ============================================ -->
+<!-- THEME TOGGLE -->
+<!-- ============================================ -->
+<button id="theme-toggle" onclick="toggleTheme()" class="fixed bottom-24 right-4 z-50 p-3 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-all">
+    <span id="theme-icon" class="material-symbols-outlined block">dark_mode</span>
+</button>
+
+<!-- ============================================ -->
+<!-- BOTTOM NAV -->
+<!-- ============================================ -->
+<div class="fixed bottom-0 left-0 right-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-background-dark/95 backdrop-blur-lg px-4 pb-6 pt-2 z-40">
+    <div class="flex justify-around items-center max-w-md mx-auto">
+        <a href="index.html" class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors">
+            <span class="material-symbols-outlined">target</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Scanner</span>
+        </a>
+        <a href="dashboard.html" class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors">
+            <span class="material-symbols-outlined">dashboard</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Dashboard</span>
+        </a>
+        <a href="deepfake.html" class="flex flex-col items-center gap-1 text-primary">
+            <span class="material-symbols-outlined">face_retouching_off</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Deepfake</span>
+        </a>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- JAVASCRIPT -->
+<!-- ============================================ -->
+<script>
+    const API_BASE = 'http://localhost:5000';
+    let selectedFile = null;
+
+    // ---- Theme ----
+    function updateThemeIcon() {
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.textContent = document.documentElement.classList.contains('dark') ? 'light_mode' : 'dark_mode';
+    }
+    function toggleTheme() {
+        document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        updateThemeIcon();
+    }
+    document.addEventListener('DOMContentLoaded', updateThemeIcon);
+
+    // ---- Auth ----
+    function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user_email');
+        window.location.href = 'auth.html';
+    }
+
+    // ---- Health Check ----
+    async function checkHealth() {
+        const statusEl = document.getElementById('api-status');
+        try {
+            const res = await fetch(API_BASE + '/health');
+            const data = await res.json();
+            if (data.status === 'online') {
+                statusEl.innerHTML = `
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
+                    </span>
+                    <span class="text-[10px] font-mono font-bold text-success uppercase tracking-widest">API ONLINE</span>`;
+                statusEl.className = 'flex items-center gap-2 bg-success/10 px-2 py-1 rounded border border-success/30';
+            } else { throw new Error(); }
+        } catch (e) {
+            statusEl.innerHTML = `
+                <span class="relative flex h-2 w-2"><span class="relative inline-flex rounded-full h-2 w-2 bg-danger"></span></span>
+                <span class="text-[10px] font-mono font-bold text-danger uppercase tracking-widest">OFFLINE</span>`;
+            statusEl.className = 'flex items-center gap-2 bg-danger/10 px-2 py-1 rounded border border-danger/30';
+        }
+    }
+
+    // ---- Drag & Drop ----
+    function handleDragOver(e) {
+        e.preventDefault();
+        document.getElementById('drop-zone').classList.add('dragging');
+    }
+    function handleDragLeave(e) {
+        document.getElementById('drop-zone').classList.remove('dragging');
+    }
+    function handleDrop(e) {
+        e.preventDefault();
+        document.getElementById('drop-zone').classList.remove('dragging');
+        const file = e.dataTransfer.files[0];
+        if (file) loadFile(file);
+    }
+    function handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (file) loadFile(file);
+    }
+
+    function getFileTypeIcon(filename) {
+        const ext = filename.split('.').pop().toLowerCase();
+        const images = ['jpg','jpeg','png','webp','bmp','gif'];
+        const videos = ['mp4','mov','avi','mkv','webm'];
+        if (images.includes(ext)) return 'image';
+        if (videos.includes(ext)) return 'videocam';
+        return 'headphones';
+    }
+
+    function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    function loadFile(file) {
+        // Block audio files
+        const ext = file.name.split('.').pop().toLowerCase();
+        const audioExts = ['mp3','wav','flac','m4a','ogg'];
+        if (audioExts.includes(ext)) {
+            document.getElementById('welcome-state').classList.add('hidden');
+            document.getElementById('error-container').classList.remove('hidden');
+            document.getElementById('error-message').textContent = 'Audio not supported';
+            return;
+        }
+        selectedFile = file;
+        document.getElementById('drop-idle').classList.add('hidden');
+        document.getElementById('drop-selected').classList.remove('hidden');
+        document.getElementById('file-type-icon').textContent = getFileTypeIcon(file.name);
+        document.getElementById('selected-filename').textContent = file.name;
+        document.getElementById('selected-filesize').textContent = formatBytes(file.size);
+        // Hide previous results / errors
+        document.getElementById('results-container').classList.add('hidden');
+        document.getElementById('error-container').classList.add('hidden');
+        document.getElementById('welcome-state').classList.add('hidden');
+    }
+
+    function resetPage() {
+        selectedFile = null;
+        document.getElementById('file-input').value = '';
+        document.getElementById('drop-idle').classList.remove('hidden');
+        document.getElementById('drop-selected').classList.add('hidden');
+        document.getElementById('scanning-indicator').classList.add('hidden');
+        document.getElementById('results-container').classList.add('hidden');
+        document.getElementById('error-container').classList.add('hidden');
+        document.getElementById('welcome-state').classList.remove('hidden');
+    }
+
+    // ---- Analysis ----
+    async function startAnalysis() {
+        if (!selectedFile) return;
+
+        // Show scanning
+        document.getElementById('drop-selected').querySelector('#analyze-btn').disabled = true;
+        document.getElementById('scanning-indicator').classList.remove('hidden');
+        document.getElementById('results-container').classList.add('hidden');
+        document.getElementById('error-container').classList.add('hidden');
+        document.getElementById('welcome-state').classList.add('hidden');
+
+        document.getElementById('scan-status-text').textContent = 'Uploading to Sightengine for deepfake analysis...';
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const res = await fetch(API_BASE + '/deepfake-analyze', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+                body: formData
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Server error');
+            displayResults(data);
+        } catch (err) {
+            document.getElementById('scanning-indicator').classList.add('hidden');
+            document.getElementById('error-container').classList.remove('hidden');
+            document.getElementById('error-message').textContent = err.message || 'Failed to connect to backend. Make sure the Flask server is running on port 5000.';
+        }
+
+        document.getElementById('drop-selected').querySelector('#analyze-btn').disabled = false;
+    }
+
+    // ---- Display Results ----
+    function scoreColor(pct) {
+        if (pct >= 70) return { bar: 'bg-danger', text: 'text-danger', glow: 'glow-red' };
+        if (pct >= 40) return { bar: 'bg-warning',  text: 'text-warning',  glow: 'glow-amber' };
+        return { bar: 'bg-success', text: 'text-success', glow: 'glow-green' };
+    }
+
+    function verdictStyle(verdict) {
+        if (verdict === 'LIKELY FAKE') return {
+            banner: 'bg-danger/10 border-danger/40 glow-red',
+            iconBg: 'bg-danger/15',
+            textColor: 'text-danger',
+            emoji: '🔴'
+        };
+        if (verdict === 'LIKELY AUTHENTIC') return {
+            banner: 'bg-success/10 border-success/40 glow-green',
+            iconBg: 'bg-success/15',
+            textColor: 'text-success',
+            emoji: '🟢'
+        };
+        return {
+            banner: 'bg-warning/10 border-warning/40 glow-amber',
+            iconBg: 'bg-warning/15',
+            textColor: 'text-warning',
+            emoji: '🟡'
+        };
+    }
+
+    function mediaTypeLabel(type) {
+        return { image: 'IMAGE', video: 'VIDEO', audio: 'AUDIO' }[type] || type.toUpperCase();
+    }
+    function mediaTypeBadgeClass(type) {
+        return {
+            image: 'bg-sky-50 text-sky-600 border-sky-200 dark:bg-sky-500/10 dark:text-sky-400 dark:border-sky-500/20',
+            video: 'bg-purple-50 text-purple-600 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20',
+            audio: 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',
+        }[type] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300';
+    }
+
+    function displayResults(data) {
+        document.getElementById('scanning-indicator').classList.add('hidden');
+        document.getElementById('results-container').classList.remove('hidden');
+
+        const verdict = data.verdict || 'UNCERTAIN';
+        const vs      = verdictStyle(verdict);
+        const mt      = data.media_type || 'image';
+
+        // Banner
+        const banner = document.getElementById('verdict-banner');
+        banner.className = `p-4 rounded-lg border slide-up flex items-center gap-4 ${vs.banner}`;
+        document.getElementById('verdict-icon-wrap').className = `w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0 ${vs.iconBg}`;
+        document.getElementById('verdict-icon').textContent = vs.emoji;
+        document.getElementById('verdict-text').className = `text-xl font-bold leading-none ${vs.textColor}`;
+        document.getElementById('verdict-text').textContent = verdict;
+        document.getElementById('media-type-badge').className = `text-[10px] font-mono uppercase px-2 py-0.5 rounded border font-bold ${mediaTypeBadgeClass(mt)}`;
+        document.getElementById('media-type-badge').textContent = mediaTypeLabel(mt);
+        document.getElementById('verdict-filename').textContent = data.filename || '';
+
+        // Hide both score panels first
+        document.getElementById('scores-image-video').classList.add('hidden');
+        document.getElementById('scores-audio').classList.add('hidden');
+
+        if (mt === 'image' || mt === 'video') {
+            document.getElementById('scores-image-video').classList.remove('hidden');
+
+            const dfPct = data.deepfake_score ?? 0;
+            const gaPct = data.genai_score ?? 0;
+            const dfColor = scoreColor(dfPct);
+            const gaColor = scoreColor(gaPct);
+
+            // Deepfake bar
+            document.getElementById('deepfake-pct').textContent = dfPct.toFixed(1) + '%';
+            document.getElementById('deepfake-pct').className = `text-2xl font-bold font-mono ${dfColor.text}`;
+            const dfBar = document.getElementById('deepfake-bar');
+            dfBar.className = `h-full score-bar-fill rounded-full ${dfColor.bar}`;
+            setTimeout(() => dfBar.style.width = dfPct + '%', 80);
+            document.getElementById('deepfake-verdict').className = `text-[10px] font-mono mt-1 ${dfColor.text}`;
+            document.getElementById('deepfake-verdict').textContent = dfPct >= 70 ? '→ LIKELY FAKE' : dfPct >= 40 ? '→ UNCERTAIN' : '→ LIKELY AUTHENTIC';
+
+            // GenAI bar
+            document.getElementById('genai-pct').textContent = gaPct.toFixed(1) + '%';
+            document.getElementById('genai-pct').className = `text-2xl font-bold font-mono ${gaColor.text}`;
+            const gaBar = document.getElementById('genai-bar');
+            gaBar.className = `h-full score-bar-fill rounded-full ${gaColor.bar}`;
+            setTimeout(() => gaBar.style.width = gaPct + '%', 80);
+            document.getElementById('genai-verdict').className = `text-[10px] font-mono mt-1 ${gaColor.text}`;
+            document.getElementById('genai-verdict').textContent = gaPct >= 70 ? '→ LIKELY AI-GENERATED' : gaPct >= 40 ? '→ UNCERTAIN' : '→ LIKELY AUTHENTIC';
+
+            // Frame count
+            if (mt === 'video' && data.frame_count !== undefined) {
+                document.getElementById('frame-count-row').classList.remove('hidden');
+                document.getElementById('frame-count').textContent = data.frame_count;
+            } else {
+                document.getElementById('frame-count-row').classList.add('hidden');
+            }
+
+        } else {
+            // Audio
+            document.getElementById('scores-audio').classList.remove('hidden');
+            const fakePct = data.audio_fake_pct ?? 50;
+            const aColor  = scoreColor(fakePct);
+
+            document.getElementById('audio-fake-pct').textContent = fakePct.toFixed(1) + '%';
+            document.getElementById('audio-fake-pct').className = `text-2xl font-bold font-mono ${aColor.text}`;
+            const aBar = document.getElementById('audio-bar');
+            aBar.className = `h-full score-bar-fill rounded-full ${aColor.bar}`;
+            setTimeout(() => aBar.style.width = fakePct + '%', 80);
+
+            const label = data.audio_label || 'UNCERTAIN';
+            const lBadge = document.getElementById('audio-label-badge');
+            if (label === 'REAL') {
+                lBadge.className = 'text-xs font-bold font-mono uppercase px-2 py-1 rounded border bg-success/10 text-success border-success/30';
+            } else if (label === 'SPOOF') {
+                lBadge.className = 'text-xs font-bold font-mono uppercase px-2 py-1 rounded border bg-danger/10 text-danger border-danger/30';
+            } else {
+                lBadge.className = 'text-xs font-bold font-mono uppercase px-2 py-1 rounded border bg-warning/10 text-warning border-warning/30';
+            }
+            lBadge.textContent = label;
+            document.getElementById('audio-consistency').textContent = data.consistency ?? 'N/A';
+        }
+    }
+
+    // ---- Init ----
+    checkHealth();
+    setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
