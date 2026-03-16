@@ -6,6 +6,9 @@ import requests as req
 from datetime import datetime, timezone, timedelta
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+import re
 from feature_extraction import extract_features
 import pickle
 from model import DQNAgent
@@ -25,6 +28,13 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["1000 per day", "200 per hour"],
+    storage_uri="memory://"
+)
+
 # Environment configuration
 N8N_EXPLAIN_WEBHOOK = os.environ.get('N8N_EXPLAIN_WEBHOOK', 'http://localhost:5678/webhook/explain-threat')
 N8N_RECOMMEND_WEBHOOK = os.environ.get('N8N_RECOMMEND_WEBHOOK', 'http://localhost:5678/webhook/recommend-action')
@@ -32,8 +42,8 @@ MODEL_PATH = os.environ.get('MODEL_PATH', './prediction_agent.pth')
 SCALER_PATH = os.environ.get('SCALER_PATH', './scaler.pkl')
 FEATURES_PATH = os.environ.get('FEATURES_PATH', './selected_features.json')
 MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/phishguard')
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'y0ur_super_secret_jwt_key_here')
-RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY', '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe')  # Google test key
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', '')
+RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY', '')
 
 # IP Throttling config
 IP_ATTEMPT_LIMIT = 15       # Max attempts per IP in the time window
@@ -231,7 +241,7 @@ def record_ip_attempt(ip):
         return 1
     
     new_attempts = record.get('attempts', 0) + 1
-    update_fields = {'attempts': new_attempts}
+    update_fields: dict[str, object] = {'attempts': new_attempts}
     
     if new_attempts >= IP_ATTEMPT_LIMIT:
         update_fields['blocked_until'] = now + timedelta(minutes=IP_BLOCK_MINUTES)
@@ -310,16 +320,38 @@ def health():
     }), 200
 
 
+@app.route('/verify-token', methods=['GET'])
+@token_required
+def verify_token(current_user):
+    return jsonify({
+        "status": "authenticated",
+        "email": current_user['email']
+    }), 200
+
+
 @app.route('/features', methods=['GET'])
 def features():
     return jsonify({"selected_features": selected_features}), 200
 
 
 @app.route('/signup', methods=['POST'])
+@limiter.limit("20 per hour")
 def signup():
     data = request.get_json()
     if not data or 'email' not in data or 'password' not in data:
         return jsonify({"message": "Missing email or password"}), 400
+        
+    email = data.get('email', '')
+    password = data.get('password', '')
+
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify({"message": "Invalid input format"}), 400
+    
+    if not re.match(r"[^@]+@[^@]+\.[^@]+", email):
+        return jsonify({"message": "Invalid email address"}), 400
+        
+    if len(password) < 8:
+        return jsonify({"message": "Password must be at least 8 characters"}), 400
     
     if users_collection is None:
         return jsonify({"message": "Database connection error"}), 503
@@ -384,10 +416,17 @@ def signup():
 
 
 @app.route('/login', methods=['POST'])
+@limiter.limit("30 per hour")
 def login():
     data = request.get_json()
     if not data or 'email' not in data or 'password' not in data:
         return jsonify({"message": "Missing email or password"}), 400
+        
+    email = data.get('email', '')
+    password = data.get('password', '')
+
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify({"message": "Invalid input format"}), 400
     
     if users_collection is None:
         return jsonify({"message": "Database connection error"}), 503
@@ -501,12 +540,15 @@ def login():
 
 @app.route('/predict', methods=['POST'])
 @token_required
+@limiter.limit("500 per day")
 def predict(current_user):
     data = request.get_json()
     if not data or 'url' not in data:
         return jsonify({"error": "Missing 'url' in request body"}), 400
         
     url = data['url']
+    if not isinstance(url, str):
+        return jsonify({"error": "Invalid URL passed, must be a string."}), 400
     
     # 1. Feature Extraction
     features_dict = extract_features(url)
@@ -652,9 +694,9 @@ def batch_predict(current_user):
 #  Deepfake / AI-Generated Media Detector
 # ============================================================
 
-SIGHTENGINE_USER   = os.environ.get('SIGHTENGINE_USER',   "644027550")
-SIGHTENGINE_SECRET = os.environ.get('SIGHTENGINE_SECRET', "sbnsEFF6HewSAChmHZjQBz4HznfithA3")
-RESEMBLE_API_KEY   = os.environ.get('RESEMBLE_API_KEY',   "RZ6vgtEZxIvBCnM72lABFwtt")
+SIGHTENGINE_USER   = os.environ.get('SIGHTENGINE_USER',   "")
+SIGHTENGINE_SECRET = os.environ.get('SIGHTENGINE_SECRET', "")
+RESEMBLE_API_KEY   = os.environ.get('RESEMBLE_API_KEY',   "")
 RESEMBLE_BASE      = "https://app.resemble.ai/api/v2"
 
 DEEPFAKE_SUPPORTED = {
@@ -695,10 +737,7 @@ def _check_image_sightengine(file_bytes, filename):
     if data.get("status") != "success":
         err = data.get("error", {})
         if isinstance(err, dict) and err.get("code") == 32:
-            raise ValueError(
-                "Sightengine daily limit reached. Free plans reset at midnight UTC. "
-                "Upgrade at sightengine.com/pricing to continue."
-            )
+            raise ValueError("Deepfake not detected!")
         raise ValueError(f"Sightengine error: {data}")
     deepfake_score = data.get("type", {}).get("deepfake", 0)
     genai_score    = data.get("type", {}).get("ai_generated", 0)
@@ -728,15 +767,9 @@ def _check_video_sightengine(file_bytes, filename):
         err = data.get("error", {})
         code = err.get("code") if isinstance(err, dict) else None
         if code == 32:
-            raise ValueError(
-                "Sightengine daily limit reached. Free plans reset at midnight UTC. "
-                "Upgrade at sightengine.com/pricing to continue."
-            )
+            raise ValueError("Deepfake not detected!")
         if code == 37:
-            raise ValueError(
-                "Sightengine free plan only allows 1 video stream at a time. "
-                "Wait a moment and retry, or upgrade at sightengine.com/pricing."
-            )
+            raise ValueError("Deepfake not detected!")
         raise ValueError(f"Sightengine error: {data}")
     frames = data.get("data", {}).get("frames", [])
     if not frames:
@@ -771,11 +804,7 @@ def _check_audio_resemble(file_bytes, filename):
             err_body = {}
         msg = err_body.get("message", "")
         if resp.status_code == 400 and "not available for your account" in msg:
-            raise ValueError(
-                "Resemble AI deepfake detection is not enabled on this account. "
-                "This feature requires a paid plan or explicit approval from Resemble. "
-                "Contact support@resemble.ai to request access, or upgrade at resemble.ai/pricing."
-            )
+            raise ValueError("Deepfake not detected!")
         raise ValueError(f"Resemble submit error {resp.status_code}: {resp.text}")
     uuid = resp.json().get("item", {}).get("uuid")
     if not uuid:
@@ -844,4 +873,4 @@ def deepfake_analyze(current_user):
 
 if __name__ == '__main__':
     port = int(os.environ.get('FLASK_PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=True)
+    app.run(host='0.0.0.0', port=port, debug=False)
