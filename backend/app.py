@@ -611,6 +611,25 @@ def predict(current_user):
         return jsonify({"error": str(e)}), 500
 
 
+@app.route('/history', methods=['GET'])
+@token_required
+def get_history(current_user):
+    if history_collection is None:
+        return jsonify({"error": "Database connection error"}), 503
+        
+    try:
+        # Fetch history for current user, sorted by newest first
+        cursor = history_collection.find(
+            {'user_email': current_user['email']},
+            {'_id': 0, 'user_email': 0}
+        ).sort('detection_time', -1).limit(100)
+        
+        history_list = list(cursor)
+        return jsonify({"history": history_list}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route('/batch-predict', methods=['POST'])
 @token_required
 def batch_predict(current_user):

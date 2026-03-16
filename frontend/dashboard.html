@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 
-<html class="dark" lang="en"><head>
+<html lang="en"><head>
+<script>
+    // Apply theme before page renders to avoid flash
+    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+    } else {
+        document.documentElement.classList.remove('dark');
+    }
+</script>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Security Analytics Dashboard</title>
@@ -46,179 +54,252 @@
     if (!localStorage.getItem('token')) {
         window.location.href = 'auth.html';
     }
+
+    function toggleTheme() {
+        if (document.documentElement.classList.contains('dark')) {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('theme', 'light');
+        } else {
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme', 'dark');
+        }
+        updateThemeIcon();
+    }
+
+    function updateThemeIcon() {
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.textContent = document.documentElement.classList.contains('dark') ? 'light_mode' : 'dark_mode';
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user_email');
+        window.location.href = 'auth.html';
+    }
+
+    document.addEventListener('DOMContentLoaded', updateThemeIcon);
 </script>
-<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen">
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
 <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden pb-20">
-<header class="flex items-center justify-between p-4 sticky top-0 bg-background-dark/80 backdrop-blur-md z-10 border-b border-slate-800">
+
+<!-- Header -->
+<nav class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-background-dark/80 backdrop-blur-md sticky top-0 z-50">
+<div class="flex items-center justify-between px-4 py-3">
 <div class="flex items-center gap-2">
-<span class="material-symbols-outlined text-primary text-2xl">shield_lock</span>
-<h1 class="text-lg font-bold tracking-tight">PHISH_DETECTOR <span class="text-xs font-mono text-primary bg-primary/10 px-1 py-0.5 rounded ml-1">v2.4</span></h1>
+<span class="material-symbols-outlined text-primary text-2xl">shield_person</span>
+<h1 class="text-lg font-bold tracking-tighter uppercase text-slate-900 dark:text-slate-100">PhishGuard<span class="text-primary ml-1 text-xs font-mono">AI</span></h1>
 </div>
 <div class="flex items-center gap-3">
-<button onclick="logout()" class="flex items-center gap-1 text-slate-500 hover:text-danger transition-colors">
+<button onclick="logout()" class="flex items-center gap-1 text-slate-500 hover:text-red-500 transition-colors">
     <span class="material-symbols-outlined text-xl">logout</span>
     <span class="text-[10px] font-bold uppercase hidden sm:inline">Logout</span>
 </button>
-<button class="relative p-2 rounded-lg bg-slate-800/50 hover:bg-slate-800 transition-colors">
-<span class="material-symbols-outlined text-slate-400">notifications</span>
-<span class="absolute top-2 right-2 flex h-2 w-2 rounded-full bg-red-500"></span>
-</button>
-<div class="w-8 h-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center overflow-hidden">
+<div class="w-8 h-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center">
 <span class="material-symbols-outlined text-primary text-sm">person</span>
 </div>
 </div>
-</header>
+</div>
+</nav>
+
 <main class="p-4 space-y-6">
+
+<!-- Dashboard header -->
+<div class="flex items-center gap-2 mt-2">
+    <span class="material-symbols-outlined text-primary text-2xl">analytics</span>
+    <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">Live Analytics</h2>
+</div>
+
+<!-- Stats Grid -->
 <section class="grid grid-cols-2 gap-3">
-<div class="bg-slate-900/40 border border-slate-800 p-4 rounded flex flex-col justify-between">
+<div class="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-4 rounded flex flex-col justify-between shadow-sm">
 <div>
-<p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Total Scans</p>
-<p class="text-2xl font-bold mono-accent">12,840</p>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold mb-1">Total Scans</p>
+<p id="stat-total" class="text-2xl font-bold mono-accent text-slate-900 dark:text-slate-100">0</p>
 </div>
-<div class="flex items-center gap-1 mt-2 text-emerald-500">
+<div class="flex items-center gap-1 mt-2 text-emerald-600 dark:text-emerald-500">
 <span class="material-symbols-outlined text-xs">trending_up</span>
-<span class="text-[10px] font-bold">+12.4%</span>
+<span class="text-[10px] font-bold">Session</span>
 </div>
 </div>
-<div class="bg-slate-900/40 border border-slate-800 p-4 rounded flex flex-col justify-between">
+<div class="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-4 rounded flex flex-col justify-between shadow-sm">
 <div>
-<p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Threats Detected</p>
-<p class="text-2xl font-bold mono-accent text-amber-500">429</p>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold mb-1">Threats Detected</p>
+<p id="stat-threats" class="text-2xl font-bold mono-accent text-amber-600 dark:text-amber-500">0</p>
 </div>
-<div class="flex items-center gap-1 mt-2 text-amber-500">
+<div class="flex items-center gap-1 mt-2 text-amber-600 dark:text-amber-500">
 <span class="material-symbols-outlined text-xs">warning</span>
-<span class="text-[10px] font-bold">+5.1%</span>
+<span class="text-[10px] font-bold">Phishing</span>
 </div>
 </div>
-<div class="bg-slate-900/40 border border-slate-800 p-4 rounded flex flex-col justify-between">
+<div class="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-4 rounded flex flex-col justify-between shadow-sm">
 <div>
-<p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Safe URLs</p>
-<p class="text-2xl font-bold mono-accent text-emerald-400">11,902</p>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold mb-1">Safe URLs</p>
+<p id="stat-safe" class="text-2xl font-bold mono-accent text-emerald-600 dark:text-emerald-400">0</p>
 </div>
-<div class="flex items-center gap-1 mt-2 text-emerald-500">
+<div class="flex items-center gap-1 mt-2 text-emerald-600 dark:text-emerald-500">
 <span class="material-symbols-outlined text-xs">check_circle</span>
-<span class="text-[10px] font-bold">92.7%</span>
+<span class="text-[10px] font-bold">Verified</span>
 </div>
 </div>
-<div class="bg-slate-900/40 border border-slate-800 p-4 rounded flex flex-col justify-between">
+<div class="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-4 rounded flex flex-col justify-between shadow-sm">
 <div>
-<p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Avg Risk Score</p>
-<p class="text-2xl font-bold mono-accent">14.2%</p>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold mb-1">Avg Risk Score</p>
+<p id="stat-avg-risk" class="text-2xl font-bold mono-accent text-slate-900 dark:text-slate-100">0%</p>
 </div>
-<div class="flex items-center gap-1 mt-2 text-red-500">
-<span class="material-symbols-outlined text-xs">trending_down</span>
-<span class="text-[10px] font-bold">-2.3%</span>
+<div class="flex items-center gap-1 mt-2 text-primary">
+<span class="material-symbols-outlined text-xs">analytics</span>
+<span class="text-[10px] font-bold">Risk</span>
 </div>
 </div>
 </section>
-<section class="bg-slate-900/40 border border-slate-800 p-5 rounded">
+
+<!-- Threat Distribution -->
+<section class="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-5 rounded shadow-sm">
 <div class="flex justify-between items-center mb-6">
-<h3 class="text-sm font-bold tracking-tight uppercase text-slate-400">Threat Distribution</h3>
-<span class="text-[10px] font-mono text-slate-500 uppercase">30D Analysis</span>
+<h3 class="text-sm font-bold tracking-tight uppercase text-slate-600 dark:text-slate-400">Threat Distribution</h3>
+<span class="text-[10px] font-mono text-slate-400 uppercase">Session Analysis</span>
 </div>
 <div class="space-y-4">
 <div>
 <div class="flex justify-between text-xs mb-1 mono-accent">
-<span class="text-slate-300">Typosquatting</span>
+<span class="text-slate-700 dark:text-slate-300">Typosquatting</span>
 <span class="text-primary">85%</span>
 </div>
-<div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+<div class="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
 <div class="h-full bg-primary" style="width: 85%"></div>
 </div>
 </div>
 <div>
 <div class="flex justify-between text-xs mb-1 mono-accent">
-<span class="text-slate-300">IP Cloaking</span>
+<span class="text-slate-700 dark:text-slate-300">IP Cloaking</span>
 <span class="text-amber-500">42%</span>
 </div>
-<div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+<div class="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
 <div class="h-full bg-amber-500" style="width: 42%"></div>
 </div>
 </div>
 <div>
 <div class="flex justify-between text-xs mb-1 mono-accent">
-<span class="text-slate-300">Social Engineering</span>
+<span class="text-slate-700 dark:text-slate-300">Social Engineering</span>
 <span class="text-red-500">28%</span>
 </div>
-<div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+<div class="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
 <div class="h-full bg-red-500" style="width: 28%"></div>
 </div>
 </div>
 </div>
 </section>
+
+<!-- Live Scan History -->
 <section class="space-y-4">
 <div class="flex justify-between items-center">
-<h3 class="text-sm font-bold tracking-tight uppercase text-slate-400">Live Scan History</h3>
+<h3 class="text-sm font-bold tracking-tight uppercase text-slate-600 dark:text-slate-400">Live Scan History</h3>
 <button class="text-primary text-[10px] font-bold hover:underline">EXPORT LOGS</button>
 </div>
-<div class="overflow-hidden border border-slate-800 rounded bg-slate-900/20">
+<div class="overflow-hidden border border-slate-200 dark:border-slate-800 rounded bg-white dark:bg-slate-900/20 shadow-sm">
 <table class="w-full text-left text-xs mono-accent">
-<thead class="bg-slate-800/40 text-slate-500 uppercase">
+<thead class="bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-500 uppercase">
 <tr>
 <th class="p-3 font-medium">URL / Timestamp</th>
 <th class="p-3 font-medium text-right">Result</th>
 <th class="p-3 font-medium text-right">Conf.</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-slate-800">
-<tr>
-<td class="p-3">
-<div class="truncate w-32 text-slate-300">secure-login.bank.com</div>
-<div class="text-[10px] text-slate-500">14:02:11 UTC</div>
-</td>
-<td class="p-3 text-right">
-<span class="px-1.5 py-0.5 rounded text-[10px] bg-red-500/10 text-red-500 border border-red-500/20 uppercase font-bold">Malicious</span>
-</td>
-<td class="p-3 text-right text-slate-300">99.8%</td>
-</tr>
-<tr>
-<td class="p-3">
-<div class="truncate w-32 text-slate-300">cloud-update-service.io</div>
-<div class="text-[10px] text-slate-500">14:01:45 UTC</div>
-</td>
-<td class="p-3 text-right">
-<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase font-bold">Suspicious</span>
-</td>
-<td class="p-3 text-right text-slate-300">74.2%</td>
-</tr>
-<tr>
-<td class="p-3">
-<div class="truncate w-32 text-slate-300">github.com/security</div>
-<div class="text-[10px] text-slate-500">13:58:22 UTC</div>
-</td>
-<td class="p-3 text-right">
-<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase font-bold">Verified</span>
-</td>
-<td class="p-3 text-right text-slate-300">100%</td>
-</tr>
-<tr>
-<td class="p-3">
-<div class="truncate w-32 text-slate-300">amazon-support-case.ru</div>
-<div class="text-[10px] text-slate-500">13:55:09 UTC</div>
-</td>
-<td class="p-3 text-right">
-<span class="px-1.5 py-0.5 rounded text-[10px] bg-red-500/10 text-red-500 border border-red-500/20 uppercase font-bold">Phishing</span>
-</td>
-<td class="p-3 text-right text-slate-300">92.1%</td>
-</tr>
+<tbody id="history-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+<!-- Dynamic Rows -->
 </tbody>
 </table>
 </div>
 </section>
 </main>
-<nav class="fixed bottom-0 left-0 right-0 bg-background-dark/95 backdrop-blur-lg border-t border-slate-800 px-4 pb-6 pt-3 flex justify-between items-center z-20">
-<a class="flex flex-col items-center gap-1 text-primary" href="dashboard.html">
-<span class="material-symbols-outlined">dashboard</span>
-<span class="text-[10px] font-bold uppercase tracking-tighter">Dash</span>
-</a>
-<a class="flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors" href="index.html">
-<span class="material-symbols-outlined">radar</span>
-<span class="text-[10px] font-bold uppercase tracking-tighter">Scan</span>
-</a>
-<a class="flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors" href="architecture.html">
-<span class="material-symbols-outlined">security</span>
-<span class="text-[10px] font-bold uppercase tracking-tighter">About</span>
-</a>
-<nav>
+
+<!-- Theme Toggle Button -->
+<button id="theme-toggle" onclick="toggleTheme()" class="fixed bottom-24 right-4 z-50 p-3 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-all">
+    <span id="theme-icon" class="material-symbols-outlined block">dark_mode</span>
+</button>
+
+<!-- Bottom Nav -->
+<div class="fixed bottom-0 left-0 right-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-background-dark/95 backdrop-blur-lg px-4 pb-6 pt-2 z-40">
+    <div class="flex justify-around items-center max-w-md mx-auto">
+        <a class="flex flex-col items-center gap-1 text-primary" href="dashboard.html">
+            <span class="material-symbols-outlined">dashboard</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Dashboard</span>
+        </a>
+        <a class="flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors" href="index.html">
+            <span class="material-symbols-outlined">radar</span>
+            <span class="text-[10px] font-bold uppercase tracking-widest">Scanner</span>
+        </a>
+    </div>
 </div>
+<script>
+    async function initDashboard() {
+        try {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+            
+            const res = await fetch('http://localhost:5000/history', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) throw new Error('Failed to fetch history');
+            
+            const data = await res.json();
+            const history = data.history || [];
+            
+            // Stats
+            let total = history.length;
+            let threats = 0;
+            let safe = 0;
+            let riskSum = 0;
+            
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+            
+            if (history.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="p-3 text-center text-slate-500 text-xs">No scan history available</td></tr>';
+            }
+            
+            history.forEach(item => {
+                if (item.is_phishing) threats++;
+                else safe++;
+                riskSum += item.risk_score || 0;
+                
+                // Row format
+                const time = new Date(item.detection_time).toLocaleTimeString('en-US', { hour12: false }) + ' UTC';
+                let colorClass;
+                if (item.is_phishing) {
+                    colorClass = 'bg-red-500/10 text-red-500 border-red-500/20';
+                } else {
+                    colorClass = 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+                }
+                
+                const confPercent = (item.confidence * 100).toFixed(1);
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                <td class="p-3">
+                <div class="truncate w-32 text-slate-300" title="${item.url}">${item.url}</div>
+                <div class="text-[10px] text-slate-500">${time}</div>
+                </td>
+                <td class="p-3 text-right">
+                <span class="px-1.5 py-0.5 rounded text-[10px] border uppercase font-bold ${colorClass}">${item.prediction}</span>
+                </td>
+                <td class="p-3 text-right text-slate-300">${confPercent}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            const avgRisk = total > 0 ? (riskSum / total).toFixed(1) : 0;
+            
+            document.getElementById('stat-total').textContent = total.toLocaleString();
+            document.getElementById('stat-threats').textContent = threats.toLocaleString();
+            document.getElementById('stat-safe').textContent = safe.toLocaleString();
+            document.getElementById('stat-avg-risk').textContent = avgRisk + '%';
+            
+        } catch (e) {
+            console.error('Error fetching dashboard data:', e);
+        }
+    }
+    
+    document.addEventListener('DOMContentLoaded', initDashboard);
+</script>
 </body></html>
