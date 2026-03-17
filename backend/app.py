@@ -158,9 +158,10 @@ def token_required(f):
         return f(current_user, *args, **kwargs)
     return decorated
 
-# Try to load on startup
-init_mongodb()
-load_artifacts()
+# Try to load on startup in background threads
+import threading
+threading.Thread(target=init_mongodb, daemon=True).start()
+threading.Thread(target=load_artifacts, daemon=True).start()
 
 @app.before_request
 def debug_startup():
@@ -170,11 +171,15 @@ def debug_startup():
         print("="*50 + "\n")
         app._init_done = True
 
-try:
-    from scam_analyzer import init_scam_models
-    init_scam_models() # Loads TF-IDF and Transformer into memory
-except Exception as e:
-    print(f"Failed to initialize scam models: {e}")
+# Initialize scam models in background
+def async_init_scam_models():
+    try:
+        from scam_analyzer import init_scam_models
+        init_scam_models() # Loads TF-IDF and Transformer into memory
+    except Exception as e:
+        print(f"Failed to initialize scam models: {e}")
+
+threading.Thread(target=async_init_scam_models, daemon=True).start()
 
 
 # ============================================================
@@ -1097,5 +1102,7 @@ def deepfake_analyze(current_user):
 
 
 if __name__ == '__main__':
-    port = int(os.environ.get('FLASK_PORT', 5000))
+    # Standard 'PORT' env var for most deployment platforms
+    port = int(os.environ.get('PORT', os.environ.get('FLASK_PORT', 5000)))
+    print(f"Starting server on port {port}...")
     app.run(host='0.0.0.0', port=port, debug=False)
