@@ -9,7 +9,7 @@ interface UrlInputProps {
 
 export function UrlInput({ onScan, isScanning }: UrlInputProps) {
   const [url, setUrl] = useState("");
-  const [errorType, setErrorType] = useState<"empty" | "email" | null>(null);
+  const [errorType, setErrorType] = useState<"empty" | "invalid" | "unsupported" | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,15 +21,35 @@ export function UrlInput({ onScan, isScanning }: UrlInputProps) {
       return;
     }
 
-    // Basic email check: if it contains @ and a dot after it
+    // Strict URL validation regex
+    const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/i;
+    const isUrl = urlPattern.test(trimmedUrl);
+    
+    // Check for email addresses which are often mistaken for URLs
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUrl);
+
     if (isEmail) {
-      setErrorType("email");
+      setErrorType("unsupported");
+      setTimeout(() => setErrorType(null), 3000);
+      return;
+    }
+
+    if (!isUrl) {
+      setErrorType("invalid");
       setTimeout(() => setErrorType(null), 3000);
       return;
     }
 
     onScan(trimmedUrl);
+  };
+
+  const getErrorMessage = () => {
+    switch (errorType) {
+      case "empty": return "Target URL required for extraction";
+      case "unsupported": return "Email addresses are not supported for scanning";
+      case "invalid": return "Invalid URL format. Please enter a valid link";
+      default: return "";
+    }
   };
 
   return (
@@ -60,8 +80,8 @@ export function UrlInput({ onScan, isScanning }: UrlInputProps) {
         </button>
       </div>
       {errorType && (
-        <div className="absolute -bottom-6 left-0 text-[10px] font-mono text-danger uppercase tracking-widest fade-in">
-          Error: {errorType === "empty" ? "Target URL required for extraction" : "Email addresses are not supported for scanning"}
+        <div className="absolute -bottom-6 left-0 text-[10px] font-mono text-danger uppercase tracking-widest fade-in font-bold">
+          Error: {getErrorMessage()}
         </div>
       )}
     </form>

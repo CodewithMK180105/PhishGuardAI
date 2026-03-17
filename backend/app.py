@@ -36,8 +36,7 @@ limiter = Limiter(
 )
 
 # Environment configuration
-N8N_EXPLAIN_WEBHOOK = os.environ.get('N8N_EXPLAIN_WEBHOOK', 'http://localhost:5678/webhook/explain-threat')
-N8N_RECOMMEND_WEBHOOK = os.environ.get('N8N_RECOMMEND_WEBHOOK', 'http://localhost:5678/webhook/recommend-action')
+N8N_XAI_WEBHOOK = "https://nikunjn8n.up.railway.app/webhook/explainability-recommendation"
 MODEL_PATH = os.environ.get('MODEL_PATH', './prediction_agent.pth')
 SCALER_PATH = os.environ.get('SCALER_PATH', './scaler.pkl')
 FEATURES_PATH = os.environ.get('FEATURES_PATH', './selected_features.json')
@@ -283,34 +282,141 @@ def verify_captcha(token):
         return False
 
 
-def get_explanation(url, is_phishing, confidence, features):
-    try:
-        # payload = {'url': url, 'is_phishing': is_phishing, 'confidence': confidence, 'features': features}
-        # resp = req.post(N8N_EXPLAIN_WEBHOOK, json=payload, timeout=5)
-        # data = resp.json()
-        # return data.get('explanations', []), data.get('summary', ''), data.get('explanation_count', 0)
-        return [], 'Explanation service temporarily disabled.', 0
-    except Exception as e:
-        print(f"Explanation webhook error: {e}")
-        return [], 'Explanation service unavailable.', 0
+def get_xai_and_recommendations(url, is_phishing, confidence, confidence_label, threat_level, risk_score, features):
+    """
+    Calls the single combined n8n webhook for both XAI explanation and recommendations.
+    Returns: (sentences, summary, exp_count, primary_actions, secondary_actions, badge, color, escalate)
+    """
+    # Fallback values
+    fallback_explanation = ([], 'Explanation service temporarily unavailable.', 0)
+    fallback_recommendation = (['Unable to retrieve recommendations at this time.'], [], '', 'gray', False)
 
-
-def get_recommendations(url, is_phishing, confidence, threat_level, risk_score):
     try:
-        # payload = {'url': url, 'is_phishing': is_phishing, 'confidence': confidence, 'threat_level': threat_level, 'risk_score': risk_score}
-        # resp = req.post(N8N_RECOMMEND_WEBHOOK, json=payload, timeout=5)
-        # data = resp.json()
-        # return (
-        #     data.get('primary_actions', []), 
-        #     data.get('secondary_actions', []), 
-        #     data.get('badge_text', ''), 
-        #     data.get('severity_color', 'green'),
-        #     data.get('escalate', False)
-        # )
-        return ['Service temporarily disabled.'], [], '', 'gray', False
+        prediction_label = "phishing" if is_phishing else "safe"
+        payload = {
+            "url": url,
+            "prediction": prediction_label,
+            "is_phishing": is_phishing,
+            "confidence": round(confidence * 100, 1),
+            "confidence_label": confidence_label,
+            "threat_level": threat_level,
+            "risk_score": risk_score,
+            "features": features
+        }
+
+        resp = req.post(N8N_XAI_WEBHOOK, json=payload, timeout=30)
+        data = resp.json()
+
+        # The n8n workflow returns {"explanationxai": "...", "recommendation": "..."}
+        # Handle nested output structure from n8n agent node
+        if isinstance(data, list) and len(data) > 0:
+            data = data[0]
+        
+        print(f"DEBUG: n8n raw response data type: {type(data)}")
+        
+        # Support for multi-level nesting of "output" key which sometimes happens in n8n
+        temp_output = data
+        if isinstance(temp_output, dict) and 'output' in temp_output:
+            temp_output = temp_output['output']
+            # Sometimes it's nested twice: {"output": {"output": {...}}}
+            if isinstance(temp_output, dict) and 'output' in temp_output:
+                temp_output = temp_output['output']
+        
+        raw_output = temp_output
+        print(f"DEBUG: raw_output after nesting check: {type(raw_output)}")
+
+        if isinstance(raw_output, str):
+            try:
+                raw_output = json.loads(raw_output)
+                print("DEBUG: Successfully parsed raw_output string as JSON")
+            except (json.JSONDecodeError, TypeError):
+                pass
+
+        xai_text = ''
+        rec_text = ''
+        if isinstance(raw_output, dict):
+            # 1. Try common keys first (exact match)
+            xai_text = (raw_output.get('explanationxai') or 
+                        raw_output.get('explanationsummary') or 
+                        raw_output.get('explanationSummary') or 
+                        raw_output.get('explanation') or '')
+            
+            rec_text = (raw_output.get('recommendation') or 
+                        raw_output.get('recommendations') or '')
+
+            # 2. Fallback: Case-insensitive and partial match search
+            if not xai_text:
+                for k, v in raw_output.items():
+                    key_lower = k.lower()
+                    if ('explanation' in key_lower) and isinstance(v, str) and len(v) > len(xai_text):
+                        xai_text = v
+            
+            if not rec_text:
+                for k, v in raw_output.items():
+                    key_lower = k.lower()
+                    if ('recommend' in key_lower) and isinstance(v, str) and len(v) > len(rec_text):
+                        rec_text = v
+            
+            print(f"DEBUG: Final extracted xai_text len: {len(xai_text)}")
+            print(f"DEBUG: Final extracted rec_text len: {len(rec_text)}")
+
+        elif isinstance(raw_output, str):
+            xai_text = raw_output
+            print("DEBUG: raw_output is a string, treated as xai_text")
+
+        # --- Parse XAI explanation ---
+        # Robustly split into sentences (dots, newlines, etc.)
+        import re as regex
+        sentences_raw = regex.split(r'\.|\n|\!', xai_text) if xai_text else []
+        xai_sentences = [s.strip() for s in sentences_raw if len(s.strip()) > 5]
+        
+        xai_summary = xai_text if xai_text else 'No explanation available.'
+        # If the summary is too long, we keep it as is since we have a scrollable/large panel now.
+        # But we'll try to get the first sentence for the "highlight" if sentences exist
+        if xai_sentences:
+            # If the first sentence is short enough, use it as summary
+            if len(xai_sentences[0]) < 200:
+                xai_summary = xai_sentences[0] + '.'
+                xai_detail = [s + '.' for s in xai_sentences[1:]]
+            else:
+                xai_summary = xai_sentences[0]
+                xai_detail = xai_sentences[1:]
+        else:
+            xai_detail = []
+
+        # --- Parse Recommendations ---
+        import re as regex
+        rec_items = [line.strip() for line in regex.split(r'[\n•\-]|\d+\.\s*', rec_text) if line.strip()] if rec_text else []
+        # First half = primary, second half = secondary
+        if len(rec_items) >= 2:
+            mid = max(1, len(rec_items) // 2)
+            primary_actions = rec_items[:mid]
+            secondary_actions = rec_items[mid:]
+        elif len(rec_items) == 1:
+            primary_actions = rec_items
+            secondary_actions = []
+        else:
+            primary_actions = ['Treat this URL with caution.']
+            secondary_actions = []
+
+        # Determine badge and color from the threat level
+        badge = f"{threat_level} RISK" if is_phishing else "SAFE"
+        color_map = {"CRITICAL": "red", "HIGH": "orange", "MEDIUM": "amber", "LOW": "green"}
+        color = color_map.get(threat_level, "green")
+        escalate = threat_level in ("CRITICAL", "HIGH")
+
+        return (
+            xai_detail, xai_summary, len(xai_detail),
+            primary_actions, secondary_actions, badge, color, escalate
+        )
+
     except Exception as e:
-        print(f"Recommendation webhook error: {e}")
-        return ['Unable to retrieve recommendations at this time.'], [], '', 'gray', False
+        print(f"n8n XAI webhook error: {e}")
+        return (
+            fallback_explanation[0], fallback_explanation[1], fallback_explanation[2],
+            fallback_recommendation[0], fallback_recommendation[1],
+            fallback_recommendation[2], fallback_recommendation[3], fallback_recommendation[4]
+        )
 
 
 @app.route('/health', methods=['GET'])
@@ -624,9 +730,10 @@ def run_prediction(data, user_email):
         else:
             risk_score = int(round((1 - confidence) * 30))
             
-        # 4 & 5. Fetch explanations and recommendations via n8n
-        explanations, summary, exp_count = get_explanation(url, is_phishing, confidence, features_dict)
-        p_actions, s_actions, badge, color, escalate = get_recommendations(url, is_phishing, confidence, threat_level, risk_score)
+        # 4 & 5. Fetch explanations and recommendations via single n8n webhook
+        explanations, summary, exp_count, p_actions, s_actions, badge, color, escalate = get_xai_and_recommendations(
+            url, is_phishing, confidence, confidence_label, threat_level, risk_score, features_dict
+        )
         
         # Build unified response
         response = {
