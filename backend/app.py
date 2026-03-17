@@ -545,7 +545,17 @@ def login():
 @token_required
 @limiter.limit("500 per day")
 def predict(current_user):
-    data = request.get_json()
+    return run_prediction(request.get_json(), current_user['email'] if current_user else None)
+
+
+@app.route('/api/v1/public-predict', methods=['POST'])
+@limiter.limit("1000 per day")
+def public_predict():
+    """Public endpoint for extension background scans."""
+    return run_prediction(request.get_json(), None)
+
+
+def run_prediction(data, user_email):
     if not data or 'url' not in data:
         return jsonify({"error": "Missing 'url' in request body"}), 400
         
@@ -570,8 +580,6 @@ def predict(current_user):
 
     try:
         # Preprocessing using the exact ordered features list if available
-        # Otherwise fall back to the order defined in the extraction dictionary (which should match)
-        # Assuming the dict order is the required feature order as defined in selected_features
         ordered_keys = selected_features if selected_features else features_dict.keys()
         feature_values = [features_dict[k] for k in ordered_keys]
         
@@ -645,9 +653,9 @@ def predict(current_user):
             "detection_time": datetime.now(timezone.utc).isoformat()
         }
         
-        if history_collection is not None:
+        if history_collection is not None and user_email:
             history_doc = response.copy()
-            history_doc['user_email'] = current_user['email']
+            history_doc['user_email'] = user_email
             history_collection.insert_one(history_doc)
         
         return jsonify(response), 200

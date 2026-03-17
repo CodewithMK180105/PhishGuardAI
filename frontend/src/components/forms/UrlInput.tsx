@@ -9,21 +9,32 @@ interface UrlInputProps {
 
 export function UrlInput({ onScan, isScanning }: UrlInputProps) {
   const [url, setUrl] = useState("");
-  const [error, setError] = useState(false);
+  const [errorType, setErrorType] = useState<"empty" | "email" | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) {
-      setError(true);
-      setTimeout(() => setError(false), 2000);
+    const trimmedUrl = url.trim();
+
+    if (!trimmedUrl) {
+      setErrorType("empty");
+      setTimeout(() => setErrorType(null), 3000);
       return;
     }
-    onScan(url);
+
+    // Basic email check: if it contains @ and a dot after it
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUrl);
+    if (isEmail) {
+      setErrorType("email");
+      setTimeout(() => setErrorType(null), 3000);
+      return;
+    }
+
+    onScan(trimmedUrl);
   };
 
   return (
     <form onSubmit={handleSubmit} className="relative group">
-      <div className={`flex items-center dark:bg-white/5 bg-gray-50 border-2 rounded-xl transition-all duration-300 ${error ? "border-danger shake" : "border-gray-200 dark:border-white/10 focus-within:border-primary focus-within:glow-blue"}`}>
+      <div className={`flex items-center dark:bg-white/5 bg-gray-50 border-2 rounded-xl transition-all duration-300 ${errorType ? "border-danger shake" : "border-gray-200 dark:border-white/10 focus-within:border-primary focus-within:glow-blue"}`}>
         <div className="pl-4 text-gray-400 dark:text-gray-500">
           <span className="material-symbols-outlined">link</span>
         </div>
@@ -48,9 +59,9 @@ export function UrlInput({ onScan, isScanning }: UrlInputProps) {
           <span>{isScanning ? "SCANNING..." : "SCAN URL"}</span>
         </button>
       </div>
-      {error && (
+      {errorType && (
         <div className="absolute -bottom-6 left-0 text-[10px] font-mono text-danger uppercase tracking-widest fade-in">
-          Error: Target URL required for extraction
+          Error: {errorType === "empty" ? "Target URL required for extraction" : "Email addresses are not supported for scanning"}
         </div>
       )}
     </form>
