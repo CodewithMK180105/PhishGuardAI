@@ -81,7 +81,7 @@ export default function MessageScannerPage() {
               id="message-input"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Paste suspicious SMS, Email, or Social Media message here..."
+              placeholder="PASTE RAW MESSAGE CONTENT FOR NEURAL PROCESSING..."
               disabled={isScanning}
               rows={5}
               className="w-full bg-white dark:bg-black/40 border border-gray-300 dark:border-white/10 rounded-2xl px-6 py-4 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-600 focus:outline-none focus:border-primary/50 dark:focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all font-mono text-sm resize-none"

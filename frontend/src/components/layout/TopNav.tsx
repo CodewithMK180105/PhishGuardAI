@@ -37,7 +37,7 @@ export function TopNav({ showApiStatus = true, showLogout = true }: TopNavProps)
               <button 
                 onClick={logout}
                 className="p-2 rounded-lg bg-white/5 border border-white/10 text-gray-400 hover:text-danger hover:bg-danger/10 hover:border-danger/20 transition-all"
-                title="Sytem Terminate"
+                title="System Terminate"
               >
                 <span className="material-symbols-outlined text-sm">logout</span>
               </button>
