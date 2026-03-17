@@ -9,6 +9,7 @@ export function BottomNav() {
   const tabs = [
     { name: "SCANNER", icon: "target", path: "/scanner" },
     { name: "MESSAGES", icon: "chat", path: "/message" },
+    { name: "ADVERSARIAL", icon: "shield_lock", path: "/adversarial" },
     { name: "DASHBOARD", icon: "dashboard", path: "/analytics" },
     { name: "DEEPFAKE", icon: "face_retouching_off", path: "/deepfake" },
   ];

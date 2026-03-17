@@ -5,13 +5,14 @@ import torch
 import requests as req
 from datetime import datetime, timezone, timedelta
 from flask import Flask, request, jsonify
-from flask_cors import CORS
+from flask_cors import CORS, cross_origin
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import re
 from feature_extraction import extract_features
 import pickle
 from model import DQNAgent
+from scam_tfidf.adversarial_rules import detect_adversarial_patterns, get_adversarial_explanation
 import jwt
 from functools import wraps
 import bcrypt
@@ -851,6 +852,45 @@ def analyze_message_endpoint():
 
         from scam_analyzer import analyze_scam_message
         result = analyze_scam_message(data['message'])
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/adversarial-analyze', methods=['POST', 'OPTIONS'])
+@cross_origin()
+def adversarial_analyze_endpoint():
+    try:
+        data = request.get_json()
+        if not data or 'message' not in data:
+            return jsonify({"error": "Missing 'message' in request body"}), 400
+
+        message = data['message']
+        
+        # 1. Standard Scam Analysis
+        from scam_analyzer import analyze_scam_message
+        base_result = analyze_scam_message(message)
+        
+        # 2. Adversarial Rule Check
+        adv_signals, is_adversarial = detect_adversarial_patterns(message)
+        adv_explanation = get_adversarial_explanation(adv_signals)
+        
+        # 3. Augment Result
+        all_signals = list(base_result.get("detected_threat_signals", []))
+        all_signals.extend(adv_signals)
+        
+        result = {
+            "risk_level": "SUSPICIOUS" if is_adversarial else base_result.get("risk_level"),
+            "risk_score": max(base_result.get("risk_score", 0), 75 if is_adversarial else 0),
+            "tfidf_score": base_result.get("tfidf_score"),
+            "transformer_score": base_result.get("transformer_score"),
+            "detected_threat_signals": all_signals,
+            "explanation": base_result.get("explanation") + " " + adv_explanation,
+            "resisted_manipulation": not is_adversarial,
+            "adversarial_detected": is_adversarial,
+            "explanation_adversarial": adv_explanation
+        }
+        
         return jsonify(result), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
