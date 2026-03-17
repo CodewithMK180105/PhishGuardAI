@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ThreatBanner } from "@/components/ui/ThreatBanner";
+
 import { ConfidenceBar } from "@/components/ui/ConfidenceBar";
 import { FeatureMatrix } from "@/components/ui/FeatureMatrix";
 import { ExplanationPanel } from "@/components/ui/ExplanationPanel";
