@@ -1,107 +1,160 @@
-// PhishGuard SafeRedirect — In-Page Scanning Overlay
-// Intercepts link clicks and displays a premium scanning animation
+// PhishGuard SafeRedirect — Robust In-Page Scanning overlay
+// Uses Shadow DOM and Capture-phase listeners for maximum reliability
 
 (function() {
-    // 1. Helper to create the overlay
-    function createScannerOverlay() {
-        const overlay = document.createElement('div');
-        overlay.id = 'phishguard-scanner-overlay';
-        overlay.innerHTML = `
-            <style>
-                #phishguard-scanner-overlay {
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    width: 100vw;
-                    height: 100vh;
-                    background: rgba(15, 23, 42, 0.7);
-                    backdrop-filter: blur(8px);
-                    z-index: 2147483647;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-family: 'Inter', -apple-system, sans-serif;
-                    color: #f8fafc;
-                    animation: ph-fadeIn 0.3s ease-out;
-                }
+    if (window.hasPhishGuardInit) return;
+    window.hasPhishGuardInit = true;
 
-                .ph-container {
-                    text-align: center;
-                    padding: 2rem;
-                    background: rgba(255, 255, 255, 0.05);
-                    border: 1px solid rgba(255, 255, 255, 0.1);
-                    border-radius: 24px;
-                    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-                }
+    console.log("[PhishGuard] Content Script Loaded — Monitoring Links");
 
-                .ph-ring {
-                    width: 60px;
-                    height: 60px;
-                    border: 4px solid rgba(255, 255, 255, 0.1);
-                    border-top: 4px solid #3b82f6;
-                    border-radius: 50%;
-                    animation: ph-spin 0.8s linear infinite;
-                    margin: 0 auto 1.5rem;
-                }
+    let scannerOverlay = null;
 
-                @keyframes ph-spin {
-                    0% { transform: rotate(0deg); }
-                    100% { transform: rotate(360deg); }
-                }
+    function showOverlay(url) {
+        if (scannerOverlay) return;
 
-                @keyframes ph-fadeIn {
-                    from { opacity: 0; }
-                    to { opacity: 1; }
-                }
+        // Create container
+        const container = document.createElement('div');
+        container.id = 'phishguard-scanner-root';
+        container.style.cssText = 'all: initial; position: fixed; top: 0; left: 0; z-index: 2147483647; width: 0; height: 0;';
+        document.documentElement.appendChild(container);
 
-                .ph-title {
-                    font-size: 1.25rem;
-                    font-weight: 700;
-                    margin-bottom: 0.5rem;
-                }
+        // Attach Shadow DOM to isolate styles
+        const shadow = container.attachShadow({ mode: 'closed' });
+        
+        // Dynamic Styles for the Overlay
+        const style = document.createElement('style');
+        style.textContent = `
+            :host {
+                all: initial;
+            }
+            .overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                background: rgba(8, 10, 15, 0.9);
+                backdrop-filter: blur(16px);
+                -webkit-backdrop-filter: blur(16px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                color: #ffffff;
+                z-index: 2147483647;
+                opacity: 0;
+                transition: opacity 0.3s ease-out;
+                pointer-events: all;
+            }
+            .container {
+                text-align: center;
+                padding: 3.5rem;
+                background: rgba(255, 255, 255, 0.03);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 40px;
+                box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.8);
+                max-width: 480px;
+                width: 90%;
+            }
+            .ring {
+                width: 72px;
+                height: 72px;
+                border: 5px solid rgba(255, 255, 255, 0.1);
+                border-top: 5px solid #3b82f6;
+                border-radius: 50%;
+                animation: spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+                margin: 0 auto 2.5rem;
+            }
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+            .title {
+                font-size: 1.75rem;
+                font-weight: 700;
+                margin-bottom: 1rem;
+                letter-spacing: -0.04em;
+            }
+            .status {
+                font-size: 1.125rem;
+                color: #94a3b8;
+                line-height: 1.6;
+            }
+            .url-box {
+                margin-top: 2rem;
+                padding: 0.75rem 1rem;
+                background: rgba(0,0,0,0.3);
+                border-radius: 12px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-size: 0.825rem;
+                color: #64748b;
+                word-break: break-all;
+                border: 1px solid rgba(255,255,255,0.05);
+            }
+        `;
 
-                .ph-status {
-                    font-size: 0.875rem;
-                    color: #94a3b8;
-                }
-            </style>
-            <div class="ph-container">
-                <div class="ph-ring"></div>
-                <div class="ph-title">PhishGuard Scanner</div>
-                <div class="ph-status">Analyzing destination for threats...</div>
+        const overlayDiv = document.createElement('div');
+        overlayDiv.className = 'overlay';
+        overlayDiv.innerHTML = `
+            <div class="container">
+                <div class="ring"></div>
+                <div class="title">PhishGuard Intelligence</div>
+                <div class="status">Performing neural real-time link analysis...</div>
+                <div class="url-box">${url}</div>
             </div>
         `;
-        return overlay;
+
+        shadow.appendChild(style);
+        shadow.appendChild(overlayDiv);
+        
+        // Force reflow and fade in
+        requestAnimationFrame(() => {
+            overlayDiv.style.opacity = '1';
+        });
+
+        scannerOverlay = container;
     }
 
-    // 2. Intercept Click
+    function removeOverlay() {
+        if (!scannerOverlay) return;
+        const overlayDiv = scannerOverlay.shadowRoot ? null : scannerOverlay.querySelector('.overlay'); // Can't access direct shadowRoot usually
+        // But since we are inside the same script, we'd need to keep a ref to the div or use open mode
+        // Let's just remove the container
+        scannerOverlay.remove();
+        scannerOverlay = null;
+    }
+
+    // Capture all clicks on the document
     document.addEventListener('click', async (e) => {
-        const link = e.target.closest('a');
-        if (!link) return;
+        // Use composedPath to find the link (handles Shadow DOM elements)
+        const path = e.composedPath();
+        const link = path.find(el => el.tagName === 'A');
+
+        if (!link || !link.href) return;
 
         const url = link.href;
+        const targetAttr = link.getAttribute('target');
 
-        // Skip internal/chrome/already marked safe URLs
+        // Internal filters
         if (
-            !url || 
             url.startsWith('chrome') || 
             url.startsWith('javascript') ||
+            url.startsWith('mailto:') ||
+            url.startsWith('tel:') ||
             url.includes('pg_safe=1') ||
             url.includes('localhost:3000') ||
-            url === window.location.href + '#'
+            url === window.location.href + '#' ||
+            url === window.location.href
         ) {
             return;
         }
 
-        // Potential navigation detected!
+        // Intercept it!
         e.preventDefault();
         e.stopPropagation();
 
-        // Show overlay
-        const overlay = createScannerOverlay();
-        document.body.appendChild(overlay);
+        showOverlay(url);
 
-        // Ask background script to check the URL
         try {
             const response = await chrome.runtime.sendMessage({
                 action: "checkUrlBackground",
@@ -109,24 +162,28 @@
             });
 
             if (response && response.unsafe) {
-                // If unsafe, it will be handled by the background script redirecting 
-                // OR we can just redirect manually to blocked.html here.
+                // REDIRECT TO WARNING
                 const blockedPage = chrome.runtime.getURL("blocked.html");
                 window.location.href = `${blockedPage}?url=${encodeURIComponent(url)}&mode=blocked`;
             } else {
-                // Safe! Remove overlay and navigate
-                overlay.style.opacity = '0';
+                // SAFE - FADE OUT AND NAVIGATE
+                // We keep a small delay for premium feel
                 setTimeout(() => {
-                    overlay.remove();
-                    // Mark as safe to prevent re-scan in this session
-                    const safeUrl = url.includes('?') ? `${url}&pg_safe=1` : `${url}?pg_safe=1`;
-                    window.location.href = safeUrl;
-                }, 300);
+                    removeOverlay();
+                    const separator = url.includes('?') ? '&' : '?';
+                    const finalUrl = `${url}${separator}pg_safe=1`;
+                    
+                    if (targetAttr === '_blank') {
+                        window.open(finalUrl, '_blank');
+                    } else {
+                        window.location.href = finalUrl;
+                    }
+                }, 800);
             }
         } catch (err) {
-            console.error("[PhishGuard] Extension error during scan:", err);
-            overlay.remove();
-            window.location.href = url; // Fail open
+            console.error("[PhishGuard] Extension failed during link scan:", err);
+            removeOverlay();
+            window.location.href = url; // Fail-safely allowed
         }
-    }, true); // Use capture phase to intercept early
+    }, true); // Capture phase is critical
 })();

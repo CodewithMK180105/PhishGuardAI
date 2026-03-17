@@ -70,13 +70,13 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   const enabled = await isProtectionEnabled();
   if (!enabled) return;
 
-  // REDIRECT IMMEDIATELY to the checking page to stop the original navigation
-  // This prevents the flickering or partial loading of the phishing site.
+  // REDIRECT IMMEDIATELY for address bar entries or direct navigations
+  // If the navigation didn't come from a verified link scan (pg_safe=1)
   try {
     const checkingUrl = `${BLOCKED_PAGE}?url=${encodeURIComponent(newUrl)}&mode=checking`;
     await chrome.tabs.update(tabId, { url: checkingUrl });
   } catch (err) {
-    console.error("[SafeRedirect Guard] Failed to redirect to check page:", err);
+    console.error("[SafeRedirect Guard] Background redirect failed:", err);
   }
 });
 
