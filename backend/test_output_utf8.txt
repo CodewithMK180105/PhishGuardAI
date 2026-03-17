@@ -1,0 +1,49 @@
+﻿.\venv\Scripts\python : D:\India
+Next\backend\venv\lib\site-packa
+ges\sklearn\base.py:442: 
+InconsistentVersionWarning: 
+Trying to unpickle estimator 
+TfidfTransformer from version 
+1.8.0 when using version 1.7.2. 
+This might lead to breaking 
+code or invalid results. Use at 
+your own risk. For more info 
+please refer to:
+At line:1 char:1
++ .\venv\Scripts\python 
+test_model.py > test_output.txt 
+2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : N 
+   otSpecified: (D:\IndiaNext\  
+  ba...lease refer to::String   
+ ) [], RemoteException
+    + FullyQualifiedErrorId : N 
+   ativeCommandError
+ 
+https://scikit-learn.org/stable/
+model_persistence.html#security-
+maintainability-limitations
+  warnings.warn(
+D:\IndiaNext\backend\venv\lib\si
+te-packages\sklearn\base.py:442:
+ InconsistentVersionWarning: 
+Trying to unpickle estimator 
+TfidfVectorizer from version 
+1.8.0 when using version 1.7.2. 
+This might lead to breaking 
+code or invalid results. Use at 
+your own risk. For more info 
+please refer to:
+https://scikit-learn.org/stable/
+model_persistence.html#security-
+maintainability-limitations
+  warnings.warn(
+Loading scam_tfidf/classifier.pkl...
+Loaded <class 'sklearn.linear_model._logistic.LogisticRegression'>
+Attributes: ['C', '__annotations__', '__class__', '__delattr__', '__dict__', '__dir__', '__doc__', '__eq__', '__format__', '__ge__', '__getattribute__', '__getstate__', '__gt__', '__hash__', '__init__', '__init_subclass__', '__le__', '__lt__', '__module__', '__ne__', '__new__', '__reduce__', '__reduce_ex__', '__repr__', '__setattr__', '__setstate__', '__sizeof__', '__sklearn_clone__', '__sklearn_tags__', '__str__', '__subclasshook__', '__weakref__', '_build_request_for_signature', '_doc_link_module', '_doc_link_template', '_doc_link_url_param_generator', '_estimator_type', '_get_default_requests', '_get_doc_link', '_get_metadata_request', '_get_param_names', '_get_params_html', '_html_repr', '_parameter_constraints', '_predict_proba_lr', '_repr_html_', '_repr_html_inner', '_repr_mimebundle_', '_validate_params', 'class_weight', 'classes_', 'coef_', 'decision_function', 'densify', 'dual', 'fit', 'fit_intercept', 'get_metadata_routing', 'get_params', 'intercept_', 'intercept_scaling', 'l1_ratio', 'max_iter', 'multi_class', 'n_features_in_', 'n_iter_', 'n_jobs', 'penalty', 'predict', 'predict_log_proba', 'predict_proba', 'random_state', 'score', 'set_fit_request', 'set_params', 'set_score_request', 'solver', 'sparsify', 'tol', 'verbose', 'warm_start']
+multi_class: auto
+Attempting test prediction...
+Running predict_proba...
+Success! Proba: [[0.62553213 0.37446787]]

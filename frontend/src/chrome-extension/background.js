@@ -24,7 +24,7 @@ async function isProtectionEnabled(url = null) {
             console.log(`[SafeRedirect Guard] Bypassing scan for whitelisted domain: ${domain}`);
             return resolve(false);
           }
-        } catch (_e) {}
+        } catch { }
       }
       
       resolve(true);
@@ -136,9 +136,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           sendResponse({ success: true });
         }
       });
-    } catch (_e) {
-      sendResponse({ success: false });
-    }
+    } catch { }
     return true; // Keep channel open
   }
 });

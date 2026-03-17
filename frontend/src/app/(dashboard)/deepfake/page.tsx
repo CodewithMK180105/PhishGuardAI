@@ -24,8 +24,8 @@ export default function DeepfakePage() {
     try {
       const data = await DeepfakeService.analyzeFile(formData);
       setResult(data);
-    } catch (err: any) {
-      setError(err.message || "Forensic analysis failed. Media limits or API error.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Forensic analysis failed. Media limits or API error.");
     } finally {
       setIsAnalyzing(false);
     }

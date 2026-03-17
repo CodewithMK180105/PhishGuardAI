@@ -10,7 +10,6 @@ import { StatusMessage } from "@/components/ui/StatusMessage";
 
 export default function AnalyticsPage() {
   const { scanHistory, stats, threatDistribution, setHistory, clearHistory } = useScanHistory();
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -20,8 +19,6 @@ export default function AnalyticsPage() {
         setHistory(data.history);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Failed to retrieve history logs");
-      } finally {
-        setLoading(false);
       }
     };
     fetchHistory();

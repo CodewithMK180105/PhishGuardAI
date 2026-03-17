@@ -3,18 +3,18 @@ import { API_BASE } from "./constants";
 async function fetchWithAuth(path: string, options: RequestInit = {}) {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
   
-  const headers = {
-    ...options.headers,
-    "Content-Type": options.body instanceof FormData ? undefined : "application/json",
-  };
+  const headers = new Headers(options.headers);
+  if (!(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
 
   if (token) {
-    (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   // Remove Content-Type if it's FormData to let the browser set it with the boundary
   if (options.body instanceof FormData) {
-    delete (headers as Record<string, string>)["Content-Type"];
+    headers.delete("Content-Type");
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
