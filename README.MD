@@ -102,6 +102,28 @@ PhishGuard AI implements **Zero-Trust** principles:
 
 ---
 
+## ❓ Frequently Asked Questions
+
+### 1. What problem are you solving?
+Modern phishing attacks have evolved beyond static "blacklists." Scammers use dynamic URLs, URL shortening, and social engineering that traditional filters often miss. PhishGuard AI solves the problem of **proactive threat detection** by shifting from reactive lists to **intelligent, feature-based analysis**, ensuring users are protected even from "zero-day" phishing sites.
+
+### 2. How does your solution work?
+PhishGuard AI operates as a synchronized ecosystem:
+- **The Guardian (Extension)**: Intercepts all outgoing navigation requests.
+- **The Brain (Flask API + ML)**: Extracts 24+ unique characteristics (lexical, structural, and behavioral) from the URL and passes them through a **Deep Q-Network (DQN)** agent.
+- **The Reasoner (XAI)**: If a threat is detected, an **n8n workflow** generates a human-readable explanation, telling the user exactly *why* the link was flagged (e.g., "high entropy," "suspicious TLD," "homograph attack").
+
+### 3. What makes your solution unique?
+Most security tools are "black boxes"—they block a site without explanation. PhishGuard AI is unique because of its **Explainable AI (XAI)** integration. By combining deep reinforcement learning with natural language reasoning (via n8n), we don't just protect the user; we **educate** them. Additionally, our **multi-modal approach** (DQN for URLs + Transformers for Scam detection) provides a broader safety net than single-model tools.
+
+### 4. How scalable is your solution?
+PhishGuard is built with a **decoupled architecture**:
+- **Independent Scaling**: The Python backend, Next.js dashboard, and n8n engine can be scaled horizontally and independently.
+- **Efficient Inference**: The DQN model is lightweight ($<50KB$), allowing for millisecond-latency predictions even on modest server hardware.
+- **Microservices Ready**: The system communicates via standard REST APIs, making it easy to transition to a Dockerized/Kubernetes-managed cloud environment as user demand grows.
+
+---
+
 ## 🤝 Contributing
 PhishGuard AI is part of the IndiaNext initiative. We welcome contributions that improve model accuracy or frontend performance.
 
