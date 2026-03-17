@@ -270,10 +270,12 @@ def predict_message(message: str, transformer_model_dir: str = DEFAULT_MODEL_DIR
             "risk_level": risk_level,
             "risk_score": risk_score,
             "model_confidence": model_confidence,
-            "tfidf_score": round(tfidf_prob, 4),
-            "transformer_score": round(transformer_prob, 4),
+            "tfidf_score": round(tfidf_prob * 100, 2),
+            "transformer_score": round(transformer_prob * 100, 2),
+            "rule_signals_count": len(detected_signals),
             "detected_threat_signals": detected_signals,
             "risky_phrases": risky_phrases,
+            "risky_phrases_found": len(risky_phrases),
             "explanation": explanation
         }
 
