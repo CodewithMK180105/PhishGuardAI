@@ -8,9 +8,11 @@ export function BottomNav() {
 
   const tabs = [
     { name: "SCANNER", icon: "target", path: "/scanner" },
+    { name: "MESSAGES", icon: "chat", path: "/message" },
     { name: "DASHBOARD", icon: "dashboard", path: "/analytics" },
     { name: "DEEPFAKE", icon: "face_retouching_off", path: "/deepfake" },
   ];
+
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 p-4 pointer-events-none">
