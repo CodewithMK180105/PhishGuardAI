@@ -2,12 +2,11 @@
 
 interface ThreatBannerProps {
   isPhishing: boolean;
-  threatLevel: string;
   prediction: string;
   confidenceLabel?: string;
 }
 
-export function ThreatBanner({ isPhishing, threatLevel, prediction, confidenceLabel }: ThreatBannerProps) {
+export function ThreatBanner({ isPhishing, prediction, confidenceLabel }: ThreatBannerProps) {
   const icon = isPhishing ? "warning" : "verified_user";
   const colorClass = isPhishing ? "bg-danger/20 border-danger/50 text-danger glow-red" : "bg-success/20 border-success/50 text-success glow-green";
   const label = isPhishing ? "THREAT DETECTED" : "URL VERIFIED SAFE";

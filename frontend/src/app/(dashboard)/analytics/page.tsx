@@ -18,8 +18,8 @@ export default function AnalyticsPage() {
       try {
         const data = await HistoryService.getHistory();
         setHistory(data.history);
-      } catch (err: any) {
-        setError(err.message || "Failed to retrieve history logs");
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to retrieve history logs");
       } finally {
         setLoading(false);
       }

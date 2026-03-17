@@ -41,14 +41,15 @@ export function AuthForm() {
         setStatus({ type: "success", message: "Registration successful. Please sign in." });
         setMode("login");
       }
-    } catch (err: any) {
-      if (err.message === "captcha_required") {
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : "Authentication failed";
+      if (errorMessage === "captcha_required") {
         setCaptchaRequired(true);
         setStatus({ type: "warning", message: "Neural Verification Required: Please complete the CAPTCHA." });
-      } else if (err.message === "ip_throttled") {
+      } else if (errorMessage === "ip_throttled") {
         setStatus({ type: "error", message: "IP Blocked: Too many failed attempts. Try again in 1 hour." });
       } else {
-        setStatus({ type: "error", message: err.message || "Authentication failed" });
+        setStatus({ type: "error", message: errorMessage });
       }
     } finally {
       setLoading(false);

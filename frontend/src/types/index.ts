@@ -6,7 +6,7 @@ export interface ScanResult {
   confidence_label: "High" | "Medium" | "Low";
   threat_level: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   risk_score: number;
-  features: Record<string, any>;
+  features: Record<string, string | number | boolean>;
   explanation: {
     sentences: string[];
     summary: string;

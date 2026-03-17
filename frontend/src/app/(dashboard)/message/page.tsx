@@ -10,9 +10,20 @@ import { StatusMessage } from "@/components/ui/StatusMessage";
 import { API_BASE } from "@/lib/constants";
 
 
+interface MessageAnalysisResult {
+  risk_score: number;
+  risk_level: string;
+  model_confidence: number;
+  explanation: string;
+  detected_threat_signals: string[];
+  risky_phrases: string[];
+  transformer_score?: number;
+  tfidf_score?: number;
+}
+
 export default function MessageScannerPage() {
   const [isScanning, setIsScanning] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<MessageAnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
@@ -38,8 +49,12 @@ export default function MessageScannerPage() {
       
       const data = await response.json();
       setResult(data);
-    } catch (err: any) {
-      setError(err.message || "Message analysis failed. Please verify API connectivity.");
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message || "Message analysis failed. Please verify API connectivity.");
+      } else {
+        setError("An unknown error occurred");
+      }
     } finally {
       setIsScanning(false);
     }
@@ -125,7 +140,6 @@ export default function MessageScannerPage() {
           <ThreatBanner 
             isPhishing={result.risk_score > 50} 
             prediction={result.risk_score > 50 ? "phishing" : "safe"} 
-            threatLevel={result.risk_level === "UNKNOWN" || result.risk_level === "ERROR" ? "LOW" : result.risk_level.toUpperCase()} 
             confidenceLabel={result.model_confidence > 0.8 ? "High" : result.model_confidence > 0.5 ? "Medium" : "Low"} 
           />
           

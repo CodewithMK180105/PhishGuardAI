@@ -9,12 +9,12 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
   };
 
   if (token) {
-    (headers as any)["Authorization"] = `Bearer ${token}`;
+    (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   }
 
   // Remove Content-Type if it's FormData to let the browser set it with the boundary
   if (options.body instanceof FormData) {
-    delete (headers as any)["Content-Type"];
+    delete (headers as Record<string, string>)["Content-Type"];
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -40,7 +40,7 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
 
 export const api = {
   get: (path: string) => fetchWithAuth(path, { method: "GET" }),
-  post: (path: string, body: any) =>
+  post: (path: string, body: unknown) =>
     fetchWithAuth(path, {
       method: "POST",
       body: body instanceof FormData ? body : JSON.stringify(body),

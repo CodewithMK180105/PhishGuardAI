@@ -26,13 +26,13 @@ export function ExplanationPanel({ summary, sentences }: ExplanationPanelProps) 
       <div className="relative group">
         <div className="absolute -inset-1 bg-gradient-to-r from-accent-amber/20 to-transparent rounded-lg blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
         <div className="relative text-sm text-gray-900 dark:text-gray-200 leading-relaxed font-display italic bg-gray-50/50 dark:bg-white/5 p-4 rounded-xl border border-gray-100 dark:border-white/5 backdrop-blur-sm">
-          <span className="text-2xl text-accent-amber/40 font-serif absolute -top-1 -left-1">"</span>
+          <span className="text-2xl text-accent-amber/40 font-serif absolute -top-1 -left-1">&quot;</span>
           <div className="markdown-content">
             <ReactMarkdown>
               {summary}
             </ReactMarkdown>
           </div>
-          <span className="text-2xl text-accent-amber/40 font-serif absolute -bottom-4 -right-1">"</span>
+          <span className="text-2xl text-accent-amber/40 font-serif absolute -bottom-4 -right-1">&quot;</span>
         </div>
       </div>
       

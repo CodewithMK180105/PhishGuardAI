@@ -13,7 +13,7 @@ export function useHealthCheck() {
         const data = await api.get("/health");
         setStatus("online");
         setModelLoaded(data.model_loaded);
-      } catch (err) {
+      } catch {
         setStatus("offline");
         setModelLoaded(false);
       }

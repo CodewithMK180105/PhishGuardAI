@@ -3,11 +3,11 @@
 import { FEATURE_DISPLAY_NAMES } from "@/lib/constants";
 
 interface FeatureMatrixProps {
-  features: Record<string, any>;
+  features: Record<string, string | number | boolean>;
 }
 
 export function FeatureMatrix({ features }: FeatureMatrixProps) {
-  const getFeatureColor = (key: string, value: any) => {
+  const getFeatureColor = (key: string, value: string | number | boolean) => {
     if (typeof value === "boolean") {
       if (key === "has_https") return value ? "text-success" : "text-danger";
       return value ? "text-danger" : "text-success";
@@ -15,7 +15,7 @@ export function FeatureMatrix({ features }: FeatureMatrixProps) {
     return "text-accent-amber";
   };
 
-  const getFeatureIcon = (value: any) => {
+  const getFeatureIcon = (value: string | number | boolean) => {
     if (typeof value === "boolean") {
       return value ? "check_circle" : "cancel";
     }

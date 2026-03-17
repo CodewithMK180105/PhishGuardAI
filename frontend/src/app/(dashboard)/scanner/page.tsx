@@ -27,8 +27,12 @@ export default function ScannerPage() {
       const data = await PredictService.scanUrl(url);
       setResult(data);
       addToHistory(data);
-    } catch (err: any) {
-      setError(err.message || "Neural extraction failed. Please verify API connectivity.");
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message || "Neural extraction failed. Please verify API connectivity.");
+      } else {
+        setError("An unknown error occurred");
+      }
     } finally {
       setIsScanning(false);
     }
@@ -81,7 +85,6 @@ export default function ScannerPage() {
           <ThreatBanner 
             isPhishing={result.is_phishing} 
             prediction={result.prediction} 
-            threatLevel={result.threat_level} 
             confidenceLabel={result.confidence_label} 
           />
           
