@@ -7,6 +7,8 @@ import { FeatureMatrix } from "@/components/ui/FeatureMatrix";
 import { ExplanationPanel } from "@/components/ui/ExplanationPanel";
 import { RecommendationsPanel } from "@/components/ui/RecommendationsPanel";
 import { StatusMessage } from "@/components/ui/StatusMessage";
+import { API_BASE } from "@/lib/constants";
+
 
 export default function MessageScannerPage() {
   const [isScanning, setIsScanning] = useState(false);
@@ -23,8 +25,9 @@ export default function MessageScannerPage() {
     setError(null);
     
     try {
-      const response = await fetch("http://localhost:5001/api/analyze-message", {
+      const response = await fetch(`${API_BASE}/api/analyze-message`, {
         method: "POST",
+
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: message.trim() })
       });

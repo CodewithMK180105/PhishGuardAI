@@ -23,8 +23,8 @@ def init_scam_models():
     transformer_dir = os.path.join(SCAM_TFIDF_DIR, "model", "transformer_distilbert")
     if not os.path.exists(transformer_dir):
         # Fallback to standard base model if local fine-tuned model is not present, to prevent crash.
-        print("Warning: Local transformer model missing. Will attempt to use a default or fallback.")
-        transformer_dir = "distilbert-base-uncased" # Just to avoid breaking
+        print("Warning: Local transformer model missing. Will attempt to use a tiny fallback model (prajjwal1/bert-tiny).")
+        transformer_dir = "prajjwal1/bert-tiny" # Just to avoid breaking
 
     print(f"Loading Scam detection models from {SCAM_TFIDF_DIR}...")
     try:
@@ -38,6 +38,6 @@ def analyze_scam_message(message: str) -> dict:
     """Analyze the message string for scam patterns."""
     transformer_dir = os.path.join(SCAM_TFIDF_DIR, "model", "transformer_distilbert")
     if not os.path.exists(transformer_dir):
-        transformer_dir = "distilbert-base-uncased"
+        transformer_dir = "prajjwal1/bert-tiny"
         
     return predict_message(message, transformer_model_dir=transformer_dir)
