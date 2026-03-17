@@ -12,10 +12,22 @@ const tabHistory = {};
  * Check if protection is enabled via chrome.storage.local.
  * Defaults to true if not set.
  */
-async function isProtectionEnabled() {
+async function isProtectionEnabled(url = null) {
   return new Promise((resolve) => {
-    chrome.storage.local.get({ protectionEnabled: true }, (result) => {
-      resolve(result.protectionEnabled);
+    chrome.storage.local.get({ protectionEnabled: true, whitelistedDomains: [] }, (result) => {
+      if (!result.protectionEnabled) return resolve(false);
+      
+      if (url) {
+        try {
+          const domain = new URL(url).hostname;
+          if (result.whitelistedDomains.includes(domain)) {
+            console.log(`[SafeRedirect Guard] Bypassing scan for whitelisted domain: ${domain}`);
+            return resolve(false);
+          }
+        } catch (e) {}
+      }
+      
+      resolve(true);
     });
   });
 }
@@ -25,6 +37,10 @@ async function isProtectionEnabled() {
  * Returns { unsafe: boolean } or null on error.
  */
 async function checkUrl(url) {
+  // Check whitelist first
+  const enabled = await isProtectionEnabled(url);
+  if (!enabled) return { unsafe: false };
+
   try {
     const response = await fetch(CHECK_URL_ENDPOINT, {
       method: "POST",
@@ -66,8 +82,8 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
     return;
   }
 
-  // Check if protection is enabled
-  const enabled = await isProtectionEnabled();
+  // Check if protection is enabled (or domain whitelisted)
+  const enabled = await isProtectionEnabled(newUrl);
   if (!enabled) return;
 
   // REDIRECT IMMEDIATELY for address bar entries or direct navigations
@@ -102,6 +118,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ unsafe: false });
     });
     return true; // Keep channel open for async response
+  }
+
+  // Handle whitelisting a domain (from "Proceed Anyway")
+  if (request.action === "whitelistDomain") {
+    try {
+      const domain = new URL(request.url).hostname;
+      chrome.storage.local.get({ whitelistedDomains: [] }, (result) => {
+        const list = result.whitelistedDomains;
+        if (!list.includes(domain)) {
+          list.push(domain);
+          chrome.storage.local.set({ whitelistedDomains: list }, () => {
+             console.log(`[SafeRedirect Guard] Whitelisted domain: ${domain}`);
+             sendResponse({ success: true });
+          });
+        } else {
+          sendResponse({ success: true });
+        }
+      });
+    } catch (e) {
+      sendResponse({ success: false });
+    }
+    return true; // Keep channel open
   }
 });
 

@@ -1,7 +1,7 @@
 // PhishGuard SafeRedirect — Robust In-Page Scanning overlay
 // Uses Shadow DOM and Capture-phase listeners for maximum reliability
 
-(function() {
+(function () {
     if (window.hasPhishGuardInit) return;
     window.hasPhishGuardInit = true;
 
@@ -20,7 +20,7 @@
 
         // Attach Shadow DOM to isolate styles
         const shadow = container.attachShadow({ mode: 'closed' });
-        
+
         // Dynamic Styles for the Overlay
         const style = document.createElement('style');
         style.textContent = `
@@ -106,7 +106,7 @@
 
         shadow.appendChild(style);
         shadow.appendChild(overlayDiv);
-        
+
         // Force reflow and fade in
         requestAnimationFrame(() => {
             overlayDiv.style.opacity = '1';
@@ -117,9 +117,6 @@
 
     function removeOverlay() {
         if (!scannerOverlay) return;
-        const overlayDiv = scannerOverlay.shadowRoot ? null : scannerOverlay.querySelector('.overlay'); // Can't access direct shadowRoot usually
-        // But since we are inside the same script, we'd need to keep a ref to the div or use open mode
-        // Let's just remove the container
         scannerOverlay.remove();
         scannerOverlay = null;
     }
@@ -137,7 +134,7 @@
 
         // Internal filters
         if (
-            url.startsWith('chrome') || 
+            url.startsWith('chrome') ||
             url.startsWith('javascript') ||
             url.startsWith('mailto:') ||
             url.startsWith('tel:') ||
@@ -167,12 +164,13 @@
                 window.location.href = `${blockedPage}?url=${encodeURIComponent(url)}&mode=blocked`;
             } else {
                 // SAFE - FADE OUT AND NAVIGATE
-                // We keep a small delay for premium feel
                 setTimeout(() => {
                     removeOverlay();
-                    const separator = url.includes('?') ? '&' : '?';
-                    const finalUrl = `${url}${separator}pg_safe=1`;
                     
+                    const urlObj = new URL(url);
+                    urlObj.searchParams.set('pg_safe', '1');
+                    const finalUrl = urlObj.toString();
+
                     if (targetAttr === '_blank') {
                         window.open(finalUrl, '_blank');
                     } else {

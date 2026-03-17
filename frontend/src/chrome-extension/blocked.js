@@ -95,7 +95,16 @@ async function init() {
     document.getElementById('proceed-btn').addEventListener('click', (e) => {
         e.preventDefault();
         if (confirm("WARNING: Proceeding is highly dangerous. Are you absolutely sure?")) {
-            window.open(unsafeUrl, '_blank');
+            // Whitelist this domain so they aren't blocked again in the future
+            chrome.runtime.sendMessage({
+                action: "whitelistDomain",
+                url: unsafeUrl
+            });
+
+            // Immediately redirect with the 'pg_safe' flag to bypass the 2-click issue
+            const separator = unsafeUrl.includes('?') ? '&' : '?';
+            const safeUrl = `${unsafeUrl}${separator}pg_safe=1`;
+            window.open(safeUrl, '_blank');
         }
     });
 }
