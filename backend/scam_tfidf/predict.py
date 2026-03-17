@@ -147,9 +147,9 @@ import os
 from typing import Dict, Any
 import traceback
 
-from transformer_model import transformer_score, DEFAULT_MODEL_DIR
-from rule_engine import detect_threat_signals
-from risk_scoring import combine_scores
+from .transformer_model import transformer_score, DEFAULT_MODEL_DIR
+from .rule_engine import detect_threat_signals
+from .risk_scoring import combine_scores
 
 # cache tfidf model
 _VECTOR = None

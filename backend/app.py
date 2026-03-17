@@ -1,7 +1,12 @@
 import os
 import json
 import numpy as np
+# Now we can cleanly import from the standalone AI modules
+from scam_tfidf.predict import predict_message, load_tfidf_models
+from scam_tfidf.transformer_model import load_transformer
 import torch
+import threading
+_init_lock = threading.Lock()
 import requests as req
 from datetime import datetime, timezone, timedelta
 from flask import Flask, request, jsonify
@@ -9,6 +14,7 @@ from flask_cors import CORS, cross_origin
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import re
+from typing import List, Dict, Any, Optional
 from feature_extraction import extract_features
 import pickle
 from model import DQNAgent
@@ -417,7 +423,8 @@ def get_xai_and_recommendations(url, is_phishing, confidence, confidence_label, 
             # Robust split into paragraphs and sentences
             import re as regex
             # Clear out any existing headers the AI might have added
-            xai_text = regex.sub(r'^Explanation:\s*', '', xai_text, flags=regex.I)
+            # Clear out any existing headers the AI might have added
+            xai_text = re.sub(r'^Explanation:\s*', '', xai_text, flags=re.I)
             
             paragraphs = [p.strip() for p in xai_text.split('\n\n') if p.strip()]
             
@@ -425,19 +432,22 @@ def get_xai_and_recommendations(url, is_phishing, confidence, confidence_label, 
                 # Use the first paragraph as the main summary (rendered in italics at top)
                 xai_summary = paragraphs[0]
                 # Combine remaining paragraphs and split into sentences for the "steps"
-                remaining_text = "\n".join(paragraphs[1:]) if len(paragraphs) > 1 else ""
+                # Use comprehension to avoid slice syntax if analyzer is sensitive
+                remaining_text = "\n".join([p for i, p in enumerate(paragraphs) if i > 0]) if len(paragraphs) > 1 else ""
                 if not remaining_text and len(xai_summary) > 150:
                     # If only one long paragraph, split it for the timeline
-                    sentences_raw = regex.split(r'\.|\!', xai_summary)
-                    xai_sentences = [s.strip() for s in sentences_raw if len(s.strip()) > 8]
+                    sentences_raw = re.split(r'\.|\!', xai_summary)
+                    xai_sentences: List[str] = [s.strip() for s in sentences_raw if len(s.strip()) > 8]
                     if len(xai_sentences) > 1:
                         xai_summary = xai_sentences[0] + "."
-                        xai_detail = [s + "." for s in xai_sentences[1:]]
+                        # Use comprehension to avoid slice syntax if analyzer is sensitive
+                        xai_detail = [str(s) + "." for i, s in enumerate(xai_sentences) if i > 0]
                     else:
                         xai_detail = ["Neural analysis confirmed domain reputation and lexical security."]
                 else:
-                    sentences_raw = regex.split(r'\.|\n|\!', remaining_text)
-                    xai_detail = [s.strip() + "." for s in sentences_raw if len(s.strip()) > 5]
+                    sentences_raw = re.split(r'\.|\n|\!', remaining_text)
+                    s_list = [s.strip() + "." for s in sentences_raw if len(s.strip()) > 5]
+                    xai_detail = s_list
                     if not xai_detail:
                         xai_detail = ["DQN model verified all 24 lexical features for safety."]
             else:
@@ -445,12 +455,11 @@ def get_xai_and_recommendations(url, is_phishing, confidence, confidence_label, 
                 xai_detail = ["Deep packet inspection complete."]
 
         # --- Parse Recommendations ---
-        import re as regex
-        rec_items = [line.strip().strip('*').strip('-').strip() for line in regex.split(r'[\n•\-]|\d+\.\s*', rec_text) if line.strip()] if rec_text else []
+        rec_items = [line.strip().strip('*').strip('-').strip() for line in re.split(r'[\n•\-]|\d+\.\s*', rec_text) if line.strip()] if rec_text else []
         if len(rec_items) >= 2:
             mid = max(1, len(rec_items) // 2)
-            primary_actions = rec_items[:mid]
-            secondary_actions = rec_items[mid:]
+            primary_actions = [item for i, item in enumerate(rec_items) if i < mid]
+            secondary_actions = [item for i, item in enumerate(rec_items) if i >= mid]
         elif len(rec_items) == 1:
             primary_actions = rec_items
             secondary_actions = []

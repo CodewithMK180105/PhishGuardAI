@@ -1,15 +1,13 @@
-# scam_analyzer.py
 import os
 import sys
 import threading
 
 # Add the AI directory to system path
 SCAM_TFIDF_DIR = os.path.join(os.path.dirname(__file__), "scam_tfidf")
-sys.path.insert(0, SCAM_TFIDF_DIR)
 
 # Now we can cleanly import from the standalone AI modules
-from predict import predict_message, load_tfidf_models
-from transformer_model import load_transformer
+from scam_tfidf.predict import predict_message, load_tfidf_models
+from scam_tfidf.transformer_model import load_transformer
 
 _init_lock = threading.Lock()
 _models_loaded = False
