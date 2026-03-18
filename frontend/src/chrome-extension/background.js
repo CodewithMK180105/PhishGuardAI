@@ -1,8 +1,5 @@
-// SafeRedirect Guard — Background Service Worker
-// Intercepts navigations and checks URLs against the backend API
-
-const API_BASE = "http://localhost:3000";
-const CHECK_URL_ENDPOINT = `${API_BASE}/api/check-url`;
+const API_BASE = "http://127.0.0.1:5000"; // Primary address
+const CHECK_URL_ENDPOINT = `${API_BASE}/api/v1/public-predict`;
 const BLOCKED_PAGE = chrome.runtime.getURL("blocked.html");
 
 // In-memory history of the last known safe URL per tab
@@ -21,7 +18,7 @@ async function isProtectionEnabled(url = null) {
         try {
           const domain = new URL(url).hostname;
           if (result.whitelistedDomains.includes(domain)) {
-            console.log(`[SafeRedirect Guard] Bypassing scan for whitelisted domain: ${domain}`);
+            console.log(`[PhishGuard AI] Bypassing scan for whitelisted domain: ${domain}`);
             return resolve(false);
           }
         } catch { }
@@ -51,13 +48,15 @@ async function checkUrl(url) {
     });
 
     if (!response.ok) {
-      console.error(`[SafeRedirect Guard] API returned status ${response.status}`);
+      console.error(`[PhishGuard AI] API returned status ${response.status}`);
       return null;
     }
 
-    return await response.json();
+    const data = await response.json();
+    // Map backend 'is_phishing' to extension 'unsafe' property
+    return { unsafe: !!data.is_phishing };
   } catch (error) {
-    console.error("[SafeRedirect Guard] Failed to reach backend:", error);
+    console.error("[PhishGuard AI] Failed to reach backend:", error);
     return null;
   }
 }
@@ -76,7 +75,7 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   if (
     newUrl.startsWith("chrome://") || 
     newUrl.startsWith("chrome-extension://") ||
-    newUrl.includes("localhost:3000") ||
+    newUrl.includes("localhost:3001") ||
     newUrl.includes("pg_safe=1") // Skip if already marked safe
   ) {
     return;
@@ -92,7 +91,7 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
     const checkingUrl = `${BLOCKED_PAGE}?url=${encodeURIComponent(newUrl)}&mode=checking`;
     await chrome.tabs.update(tabId, { url: checkingUrl });
   } catch (err) {
-    console.error("[SafeRedirect Guard] Background redirect failed:", err);
+    console.error("[PhishGuard AI] Background redirect failed:", err);
   }
 });
 
@@ -101,21 +100,37 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
  */
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "notifyUnsafe") {
-    chrome.notifications.create({
-      type: "basic",
-      iconUrl: "icons/icon-128.png",
-      title: "Phishing Threat Blocked",
-      message: `SafeRedirect Guard blocked an unsafe website:\n${request.url}`,
-      priority: 2,
-    });
+    try {
+      chrome.notifications.create("", {
+        type: "basic",
+        iconUrl: "icons/icon-128.png",
+        title: "Phishing Threat Blocked",
+        message: `SafeRedirect Guard blocked an unsafe website:\n${request.url}`,
+        priority: 2,
+      }, () => {
+        if (chrome.runtime.lastError) {
+          console.error("[PhishGuard AI] Notification failed:", chrome.runtime.lastError);
+        }
+      });
+      sendResponse({ success: true });
+    } catch (err) {
+      console.error("[PhishGuard AI] Notification error:", err);
+      sendResponse({ success: false, error: err.message });
+    }
   }
 
   // Handle check request from content script
   if (request.action === "checkUrlBackground") {
     checkUrl(request.url).then(result => {
-      sendResponse(result);
-    }).catch(() => {
-      sendResponse({ unsafe: false });
+      try {
+        sendResponse(result || { unsafe: false });
+      } catch {
+        // Port might be closed, ignore
+      }
+    }).catch((err) => {
+      try {
+        sendResponse({ unsafe: false, error: err.message });
+      } catch {}
     });
     return true; // Keep channel open for async response
   }
@@ -123,22 +138,30 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // Handle whitelisting a domain (from "Proceed Anyway")
   if (request.action === "whitelistDomain") {
     try {
+      if (!request.url) throw new Error("No URL provided");
       const domain = new URL(request.url).hostname;
       chrome.storage.local.get({ whitelistedDomains: [] }, (result) => {
         const list = result.whitelistedDomains;
         if (!list.includes(domain)) {
           list.push(domain);
           chrome.storage.local.set({ whitelistedDomains: list }, () => {
-             console.log(`[SafeRedirect Guard] Whitelisted domain: ${domain}`);
-             sendResponse({ success: true });
+             console.log(`[PhishGuard AI] Whitelisted domain: ${domain}`);
+             try { sendResponse({ success: true }); } catch {}
           });
         } else {
-          sendResponse({ success: true });
+          try { sendResponse({ success: true }); } catch {}
         }
       });
-    } catch { }
+    } catch (err) {
+      console.error("[SafeRedirect Guard] Whitelist error:", err);
+      try { sendResponse({ success: false, error: err.message }); } catch {}
+    }
     return true; // Keep channel open
   }
+
+  // If action was not recognized, we still need to potentially close the channel if it was opened
+  // but here we just return false (default) if no return true was hit.
+  return false;
 });
 
 /**

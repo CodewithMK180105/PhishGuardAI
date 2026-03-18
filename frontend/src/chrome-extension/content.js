@@ -123,9 +123,12 @@
 
     // Capture all clicks on the document
     document.addEventListener('click', async (e) => {
+        // Defensive check for extension context
+        if (!chrome.runtime?.id) return;
+
         // Use composedPath to find the link (handles Shadow DOM elements)
         const path = e.composedPath();
-        const link = path.find(el => el.tagName === 'A');
+        const link = path.find(el => el && el.tagName === 'A');
 
         if (!link || !link.href) return;
 
@@ -139,7 +142,7 @@
             url.startsWith('mailto:') ||
             url.startsWith('tel:') ||
             url.includes('pg_safe=1') ||
-            url.includes('localhost:3000') ||
+            url.includes('localhost:3001') ||
             url === window.location.href + '#' ||
             url === window.location.href
         ) {
@@ -156,6 +159,10 @@
             const response = await chrome.runtime.sendMessage({
                 action: "checkUrlBackground",
                 url: url
+            }).catch(err => {
+                // If the background script is not ready or context is invalidated
+                console.warn("[PhishGuard] Background check failed or context invalidated:", err.message);
+                return { unsafe: false }; 
             });
 
             if (response && response.unsafe) {
@@ -165,23 +172,29 @@
             } else {
                 // SAFE - FADE OUT AND NAVIGATE
                 setTimeout(() => {
-                    removeOverlay();
-                    
-                    const urlObj = new URL(url);
-                    urlObj.searchParams.set('pg_safe', '1');
-                    const finalUrl = urlObj.toString();
+                    try {
+                        removeOverlay();
+                        
+                        const urlObj = new URL(url);
+                        urlObj.searchParams.set('pg_safe', '1');
+                        const finalUrl = urlObj.toString();
 
-                    if (targetAttr === '_blank') {
-                        window.open(finalUrl, '_blank');
-                    } else {
-                        window.location.href = finalUrl;
+                        if (targetAttr === '_blank') {
+                            window.open(finalUrl, '_blank');
+                        } else {
+                            window.location.href = finalUrl;
+                        }
+                    } catch (innerErr) {
+                        console.error("[PhishGuard] Navigation failed:", innerErr);
+                        window.location.href = url; // Hard fallback
                     }
                 }, 800);
             }
         } catch (err) {
             console.error("[PhishGuard] Extension failed during link scan:", err);
             removeOverlay();
-            window.location.href = url; // Fail-safely allowed
+            // Final fallback to ensure the user isn't stuck
+            if (url) window.location.href = url;
         }
     }, true); // Capture phase is critical
 })();

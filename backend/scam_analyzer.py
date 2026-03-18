@@ -1,9 +1,14 @@
 import os
 import sys
 import threading
+from transformers import logging
 
-# Add the AI directory to system path
-SCAM_TFIDF_DIR = os.path.join(os.path.dirname(__file__), "scam_tfidf")
+# Ensure the backend directory is in sys.path for submodule imports (e.g. scam_tfidf)
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+
+SCAM_TFIDF_DIR = os.path.join(current_dir, "scam_tfidf")
 
 # Now we can cleanly import from the standalone AI modules
 from scam_tfidf.predict import predict_message, load_tfidf_models
@@ -11,6 +16,9 @@ from scam_tfidf.transformer_model import load_transformer
 
 _init_lock = threading.Lock()
 _models_loaded = False
+
+DEFAULT_TRANSFORMER_DIR = os.path.join(SCAM_TFIDF_DIR, "model", "transformer_distilbert")
+FALLBACK_MODEL = "mrm8488/bert-tiny-finetuned-sms-spam-detection"
 
 def init_scam_models():
     """Load TF-IDF and Transformer into memory."""
@@ -23,10 +31,14 @@ def init_scam_models():
         vec_path = os.path.join(SCAM_TFIDF_DIR, "vectorizer.pkl")
         clf_path = os.path.join(SCAM_TFIDF_DIR, "classifier.pkl")
         
-        transformer_dir = os.path.join(SCAM_TFIDF_DIR, "model", "transformer_distilbert")
+        transformer_dir = DEFAULT_TRANSFORMER_DIR
         if not os.path.exists(transformer_dir):
-            print("Warning: Local transformer model missing. Will attempt to use a tiny fallback model (prajjwal1/bert-tiny).")
-            transformer_dir = "prajjwal1/bert-tiny" 
+            print(f"Warning: Local transformer model missing. Falling back to '{FALLBACK_MODEL}' (pre-trained tiny spam detector).")
+            transformer_dir = FALLBACK_MODEL
+
+        # Suppress the "Some weights... were newly initialized" warning from transformers if it still occurs
+        from transformers import logging
+        logging.set_verbosity_error()
 
         print(f"Loading Scam detection models from {SCAM_TFIDF_DIR}...")
         try:
@@ -46,8 +58,8 @@ def analyze_scam_message(message: str) -> dict:
             "explanation": "Models are still initializing. Please try again in 30 seconds."
         }
 
-    transformer_dir = os.path.join(SCAM_TFIDF_DIR, "model", "transformer_distilbert")
+    transformer_dir = DEFAULT_TRANSFORMER_DIR
     if not os.path.exists(transformer_dir):
-        transformer_dir = "prajjwal1/bert-tiny"
+        transformer_dir = FALLBACK_MODEL
         
     return predict_message(message, transformer_model_dir=transformer_dir)

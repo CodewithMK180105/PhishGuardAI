@@ -17,6 +17,7 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     headers.delete("Content-Type");
   }
 
+  console.log(`[Neural Link] Fetching from: ${API_BASE}${path}`);
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,

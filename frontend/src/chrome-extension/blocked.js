@@ -1,17 +1,9 @@
 async function checkUrl(url) {
     try {
-        const response = await fetch("http://localhost:3000/api/check-url", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ url }),
-        });
-
-        if (!response.ok) return { unsafe: false }; // Fail open if API is down
-        return await response.json();
+        // Delegate to background script to bypass CORS and centralize API logic
+        return await chrome.runtime.sendMessage({ action: "checkUrlBackground", url });
     } catch (error) {
-        console.error("Check failed:", error);
+        console.error("Check via background failed:", error);
         return { unsafe: false };
     }
 }
@@ -76,7 +68,7 @@ async function init() {
             chrome.runtime.sendMessage({
                 action: "notifyUnsafe",
                 url: unsafeUrl
-            });
+            }).catch(e => console.warn("Background notification ignored:", e.message));
         } else {
             // Safe! Redirect back with a "safe" flag
             const safeUrl = unsafeUrl.includes('?') 
@@ -99,7 +91,7 @@ async function init() {
             chrome.runtime.sendMessage({
                 action: "whitelistDomain",
                 url: unsafeUrl
-            });
+            }).catch(e => console.warn("Whitelist message failed:", e.message));
 
             // Immediately redirect with the 'pg_safe' flag to bypass the 2-click issue
             const separator = unsafeUrl.includes('?') ? '&' : '?';

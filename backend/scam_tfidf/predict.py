@@ -157,8 +157,8 @@ _CLASSIFIER = None
 
 
 def load_tfidf_models(
-    vectorizer_path="model/vectorizer.pkl",
-    classifier_path="model/classifier.pkl"
+    vectorizer_path=os.path.join(os.path.dirname(__file__), "vectorizer.pkl"),
+    classifier_path=os.path.join(os.path.dirname(__file__), "classifier.pkl")
 ):
     global _VECTOR, _CLASSIFIER
 
@@ -270,7 +270,7 @@ def predict_message(message: str, transformer_model_dir: str = DEFAULT_MODEL_DIR
             "risk_level": risk_level,
             "risk_score": risk_score,
             "model_confidence": model_confidence,
-            "tfidf_score": round(tfidf_prob * 100, 2),
+            "tfidf_score": round(float(tfidf_prob) * 100, 2),
             "transformer_score": round(transformer_prob * 100, 2),
             "rule_signals_count": len(detected_signals),
             "detected_threat_signals": detected_signals,

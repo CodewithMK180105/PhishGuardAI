@@ -1,12 +1,12 @@
-# transformer_model.py
-# Load / infer with a fine-tuned DistilBERT. Uses CPU inference.
+import os
 from typing import Optional
 import torch
 import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 # default path where fine-tuned HF model will be saved
-DEFAULT_MODEL_DIR = "/Users/samina/Desktop/scam_tfidf/model/transformer_distilbert"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_MODEL_DIR = os.path.join(BASE_DIR, "model", "transformer_distilbert")
 _tokenizer: Optional[AutoTokenizer] = None
 _model: Optional[AutoModelForSequenceClassification] = None
 _device = torch.device("cpu")
