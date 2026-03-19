@@ -33,7 +33,9 @@ warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app)
+# Production-ready CORS setup: Use ALLOWED_ORIGINS env var (e.g., https://phishguard.onrender.com)
+allowed_origins = os.environ.get('ALLOWED_ORIGINS', '*').split(',')
+CORS(app, resources={r"/*": {"origins": [o.strip() for o in allowed_origins]}}, supports_credentials=True)
 
 limiter = Limiter(
     get_remote_address,

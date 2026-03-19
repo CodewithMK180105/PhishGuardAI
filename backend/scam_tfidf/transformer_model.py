@@ -4,9 +4,9 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-# default path where fine-tuned HF model will be saved
+# default path where HF model is cached
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_MODEL_DIR = os.path.join(BASE_DIR, "model", "transformer_distilbert")
+DEFAULT_MODEL_DIR = os.path.join(BASE_DIR, "model", "transformer_bert_tiny")
 _tokenizer: Optional[AutoTokenizer] = None
 _model: Optional[AutoModelForSequenceClassification] = None
 _device = torch.device("cpu")

@@ -7,7 +7,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   const tabs = [
-    { name: "SCANNER", icon: "target", path: "/scanner" },
+    { name: "SCANNER", icon: "track_changes", path: "/scanner" },
     { name: "MESSAGES", icon: "chat", path: "/message" },
     { name: "ADVERSARIAL", icon: "shield_lock", path: "/adversarial" },
     { name: "DASHBOARD", icon: "dashboard", path: "/analytics" },
