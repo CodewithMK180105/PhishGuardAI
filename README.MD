@@ -43,25 +43,6 @@ PhishGuard AI is an advanced, multi-layered security ecosystem designed to comba
 
 ---
 
-## 📂 Project Structure
-
-```text
-IndiaNext/
-├── backend/            # Flask API & ML Models
-│   ├── app.py          # Primary entry point (API & Auth)
-│   ├── model.py        # DQN architecture
-│   ├── feature_extraction.py # URL lexical/structural parser
-│   ├── scam_analyzer.py # TF-IDF & Transformer logic
-│   └── prediction_agent.pth # Trained DQN model weights
-├── frontend/           # Next.js Dashboard
-│   ├── src/app         # User interface & Dashboard logic
-│   └── src/chrome-extension # SafeRedirect Guard source
-├── scam_tfidf/         # Pre-trained TF-IDF vectorizers & standalone AI modules
-└── render.yaml         # Blueprint for production deployment on Render
-```
-
----
-
 ## 🚀 Getting Started
 
 ### Prerequisites
