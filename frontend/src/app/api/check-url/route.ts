@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
     // 2. Query ML Model from Flask Backend
     let mlUnsafe = false;
     try {
-      const mlResponse = await fetch("http://localhost:5000/api/v1/public-predict", {
+      const apiHost = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+      const backendUrl = apiHost.startsWith("http") ? apiHost : `https://${apiHost}`;
+      
+      const mlResponse = await fetch(`${backendUrl}/api/v1/public-predict`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),

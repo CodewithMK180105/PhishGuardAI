@@ -29,8 +29,10 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm run start
     envVars:
-      - key: NEXT_PUBLIC_BACKEND_URL
+      - key: NEXT_PUBLIC_API_URL
         fromService:
           name: phishguard-backend
           type: web
           property: host
+      - key: MONGO_URI
+        sync: false

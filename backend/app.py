@@ -491,11 +491,18 @@ def get_xai_and_recommendations(url, is_phishing, confidence, confidence_label, 
 
 @app.route('/health', methods=['GET'])
 def health():
+    # Performance optimized: avoid doing heavy logic here
+    from scam_analyzer import _models_loaded
+    db_status = "connected" if users_collection is not None else "disconnected"
+    
     return jsonify({
         "status": "online",
-        "model_loaded": model is not None,
+        "database": db_status,
+        "primary_model_loaded": model is not None,
+        "scam_models_loaded": _models_loaded,
         "scaler_loaded": scaler is not None,
-        "features_loaded": len(selected_features) > 0
+        "features_loaded": len(selected_features) > 0,
+        "message": "PhishGuard AI Core Engine Heat-Check: Systems Nominal"
     }), 200
 
 
