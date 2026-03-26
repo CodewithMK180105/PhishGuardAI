@@ -1,4 +1,4 @@
-# 🛡️ PhishGuard AI
+# 🛡️ PhishGuard AI - NextIndia Hackathon
 
 ### *Next-Generation Cyber-Sentinel for Proactive Browsing Security*
 
@@ -104,3 +104,4 @@ PhishGuard AI implements **Zero-Trust** principles:
 - **Bot Mitigation**: reCAPTCHA v2 intercepts automated login/signup attempts.
 - **IP Protection**: IPs are temporarily blocked if suspicious activity (e.g., brute force) is detected.
 - **Encrypted Data**: Passwords are never stored in plain text, utilizing industry-standard `bcrypt` hashing.
+
